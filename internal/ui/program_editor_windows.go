@@ -225,7 +225,9 @@ func (w *MainWindow) nativeStartMode(c *native.Context, m i18n.Messages, entry *
 		})
 	})
 	if mode == startNormal {
-		kit.Indented(c, func() { kit.Help(c, m.ManagedLaunchOnlyHint) })
+		// The explanation can wrap; keep it clear of both panel dividers.
+		kit.Indented(c, func() { kit.Help(c, m.ManagedLaunchOnlyHint) }).
+			Padding(kit.RowPadY, kit.RowPadX, kit.RowPadY, kit.IndentWidth)
 	}
 	if mode == startToTray && !config.WaitForLoginBeforeTray(*entry) {
 		kit.Indented(c, func() {

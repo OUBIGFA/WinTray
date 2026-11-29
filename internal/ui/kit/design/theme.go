@@ -39,9 +39,8 @@ type Palette struct {
 
 var (
 	lightTheme = ui.Theme{
-		// One step below the white Panel, so grouped settings read as
-		// blocks on the canvas without a heavier border.
-		Background:     ui.Hex("#f5f5f7"),
+		// Keep WinTray's original canvas behind the reused WinOne controls.
+		Background:     ui.Hex("#fcfcfc"),
 		Surface:        ui.Hex("#ececee"),
 		SurfaceHover:   ui.Hex("#e8e8eb"),
 		SurfacePressed: ui.Hex("#dcdce0"),
@@ -79,7 +78,7 @@ var (
 	}
 	darkTheme = ui.Theme{
 		Dark:           true,
-		Background:     ui.Hex("#161616"),
+		Background:     ui.Hex("#191919"),
 		Surface:        ui.Hex("#242424"),
 		SurfaceHover:   ui.Hex("#2e2e2e"),
 		SurfacePressed: ui.Hex("#383838"),
