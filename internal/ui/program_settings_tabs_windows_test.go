@@ -11,13 +11,47 @@ import (
 // Scroll only the target pane until the real control is fully visible.
 func revealNativeControl(t *testing.T, tt *native.Tester, label string, x, y float32) {
 	t.Helper()
-	for i := 0; i < 20; i++ {
-		if r, ok := tt.Find(label); ok && r.W > 0 && r.H > 0 {
+	for i := 0; i < 30; i++ {
+		r, ok := tt.Find(label)
+		if ok && r.W > 0 && r.H >= 14 {
+			// Bring controls near the lower clip edge farther into the pane.
+			// At the scroll limit the remaining visible control is already final.
+			if r.Y+r.H > y {
+				tt.Scroll(x, y, 0, 64)
+				if next, _ := tt.Find(label); next != r {
+					continue
+				}
+			}
 			return
 		}
-		tt.Scroll(x, y, 0, 80)
+		step := float32(64)
+		if ok && r.Y < y {
+			step = -step
+		}
+		tt.Scroll(x, y, 0, step)
 	}
 	t.Fatalf("control is not reachable by scrolling: %q", label)
+}
+
+// Use the accessibility control rather than its same-named caption: inputs
+// may wrap to a second line in WinOne's narrow inspector.
+func revealNativeInput(t *testing.T, tt *native.Tester, label string, x, y float32) {
+	t.Helper()
+	for i := 0; i < 30; i++ {
+		if node, ok := tt.AccessByRole(native.RoleTextField, label); ok {
+			if node.Bounds.W > 0 && node.Bounds.H >= 30 {
+				return
+			}
+			step := float32(64)
+			if node.Bounds.Y < y {
+				step = -step
+			}
+			tt.Scroll(x, y, 0, step)
+		} else {
+			tt.Scroll(x, y, 0, 64)
+		}
+	}
+	t.Fatalf("input is not reachable: %s", label)
 }
 
 // Exercise the actual view: the two settings tabs must keep the same

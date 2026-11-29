@@ -82,3 +82,53 @@ func TestNativeProgramListDefaultLayout(t *testing.T) {
 		})
 	}
 }
+
+// The complete scrollbar hit lane must sit outside every row control, even
+// after the list is narrowed. Clicking an order arrow must open its select,
+// while dragging the adjacent scrollbar must only scroll the list.
+func TestProgramScrollbarNeverCoversRowControls(t *testing.T) {
+	for _, width := range []int{860, 1200} {
+		for _, dark := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%d/dark=%t", width, dark), func(t *testing.T) {
+				w := nativeProgramsFixture(100)
+				m := i18n.For(w.settings.Language)
+				var list native.Rect
+				tt := native.NewTester(func(c *native.Context) { w.nativeView(c); list = w.desktop.list.Bounds(c) }, width, 850)
+				tt.SetDark(dark)
+				if width >= 908 {
+					divider, _ := tt.Find(m.ResizePanels)
+					tt.Press(divider.X+divider.W/2, divider.Y+40)
+					tt.Move(0, divider.Y+40)
+					tt.Release(0, divider.Y+40)
+				}
+				order, _ := tt.Find(m.ManagedColumnOrder + " Program 000")
+				// MyGo's default thumb is 6 DIPs and its pointer lane is 12.
+				lane := list.X + list.W - 12
+				if order.X+order.W > lane-4 {
+					t.Fatalf("order overlaps scrollbar lane: order=%+v list=%+v", order, list)
+				}
+				header, _ := tt.Find(m.ManagedColumnOrder)
+				if absFloat(header.X+header.W/2-order.X-order.W/2) > 1 {
+					t.Fatal("order column lost alignment")
+				}
+				tt.Move(lane+5, order.Y+order.H/2)
+				tt.ClickAt(order.X+order.W-4, order.Y+order.H/2)
+				if option, ok := tt.Find("100"); !ok || !tt.HasText("100") || option.X < 0 {
+					t.Fatal("order arrow did not open select")
+				}
+				tt.Key(0, native.KeyEscape)
+				// The scrollbar remains usable; it does not reorder or select.
+				tt.Press(lane+5, list.Y+10)
+				tt.Move(lane+5, list.Y+list.H-12)
+				tt.Release(lane+5, list.Y+list.H-12)
+				if first, _ := w.desktop.list.Visible(); first == 0 {
+					t.Fatal("scrollbar did not scroll")
+				}
+				if w.settings.ManagedApps[0].ID != "0" || w.desktop.selected != -1 {
+					t.Fatal("scrollbar changed programs or selection")
+				}
+				captureNativeTest(t, tt, fmt.Sprintf("scrollbar-%d-%t", width, dark))
+			})
+		}
+	}
+}

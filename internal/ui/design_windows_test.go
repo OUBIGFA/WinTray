@@ -35,6 +35,7 @@ func TestDesktopFullEditorAndSingleLineRowsFit(t *testing.T) {
 					footer, _ := tt.Find(m.ExitApp)
 					x, y := float32(size[0]-100), float32(size[1]-150)
 					for _, label := range []string{m.ManagedLaunchNow, m.HostedShowWindow, m.ManagedModeLabel, m.ManagedWeChatAutoLogin, m.ManagedCloseDelay, m.ManagedScheduleStart, m.ManagedScheduleExit, m.FrequencyDaysLabel, m.FrequencyRunsLabel} {
+						revealNativeControl(t, tt, label, x, y)
 						r, ok := tt.Find(label)
 						if !ok || r.W == 0 || r.H == 0 || r.X < 0 || r.X+r.W > float32(size[0])+1 || r.Y+r.H > footer.Y {
 							t.Fatalf("clipped %s: %+v", label, r)
@@ -46,6 +47,7 @@ func TestDesktopFullEditorAndSingleLineRowsFit(t *testing.T) {
 					}
 					revealNativeControl(t, tt, m.ManagedAppArgs, x, y)
 					for _, label := range []string{m.ManagedWorkingDirectory, m.BrowseWorkingDirectory} {
+						revealNativeControl(t, tt, label, x, y)
 						r, ok := tt.Find(label)
 						if !ok || r.W == 0 || r.H == 0 || r.X+r.W > float32(size[0])+1 || r.Y+r.H > footer.Y {
 							t.Fatalf("clipped working directory control %s: %+v", label, r)
@@ -55,6 +57,7 @@ func TestDesktopFullEditorAndSingleLineRowsFit(t *testing.T) {
 						t.Fatal("editor moved footer")
 					}
 					captureNativeTest(t, tt, fmt.Sprintf("editor-%s-%t-%d-info", lang, dark, size[0]))
+					tt.Scroll(x, y, 0, -3000)
 					if err := tt.Click(m.CommonSettings); err != nil {
 						t.Fatal(err)
 					}

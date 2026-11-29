@@ -46,8 +46,8 @@ func nativeAction(c *native.Context, label string, icon *native.SVG) native.Elem
 	return kit.Button(c, strings.TrimPrefix(label, "← "), icon, false).Label(label)
 }
 
-// Only the program table scrolls. Page chrome and the inspector have bounded
-// layouts, so list navigation never moves the selected program's controls.
+// The list and inspector scroll independently, as in WinOne. Page tabs and
+// the application footer stay fixed while either pane moves.
 func (w *MainWindow) nativeView(c *native.Context) {
 	c.SetTheme(kit.Theme(c.Preferences(), c.Theme().Dark))
 	w.desktop.frameNumberCommits = nil
@@ -57,7 +57,7 @@ func (w *MainWindow) nativeView(c *native.Context) {
 		w.desktop.initialized = true
 		w.desktop.selected = -1
 		w.resetNativeList(0)
-		w.desktop.split.Percent = 50
+		w.desktop.split.Percent = 40
 	}
 	if count := len(w.settings.ManagedApps); len(w.desktop.orderOptions) != count {
 		w.desktop.orderOptions = make([]string, count)
@@ -133,8 +133,7 @@ func (w *MainWindow) resetNativeList(first int) {
 	w.desktop.list.ScrollTo(first, native.Start)
 }
 
-// Only the program list scrolls. Page tabs, Add and the application footer
-// stay fixed.
+// Reuse WinOne's program workspace; only its two content panes scroll.
 func (w *MainWindow) nativePrograms(c *native.Context, m i18n.Messages) ([]string, []string) {
 	var dropped, replacement []string
 	native.Column(c).Grow(1).MinHeight(0).Padding(0, 24, 16, 24).Gap(16).Children(func() {
@@ -143,8 +142,8 @@ func (w *MainWindow) nativePrograms(c *native.Context, m i18n.Messages) ([]strin
 			w.nativeSettings(c, m)
 			return
 		}
-		native.Row(c).Gap(16).Children(func() {
-			if nativePrimaryAction(c, m.AddProgram, icons.Add).Clicked() {
+		native.Row(c).GapX(16).GapY(8).Wrap().AlignItems(native.Center).Children(func() {
+			if nativePrimaryAction(c, m.AddProgram, icons.Add).Tooltip(m.ManagedListHint).Clicked() {
 				w.nativeChooseProgram(false)
 			}
 			if nativeAction(c, m.AddInstalledApps, icons.WindowFrame).Clicked() {
@@ -156,8 +155,6 @@ func (w *MainWindow) nativePrograms(c *native.Context, m i18n.Messages) ([]strin
 					w.settings.RunAtLogon = true
 					w.save()
 				}
-			} else {
-				kit.Help(c, m.ManagedListHint).SingleLine().MinWidth(0).Tooltip(m.ManagedListHint)
 			}
 		})
 		area := native.Column(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(kit.Colors(c).Hairline)
@@ -167,9 +164,9 @@ func (w *MainWindow) nativePrograms(c *native.Context, m i18n.Messages) ([]strin
 				native.Column(c).FillWidth().Height(180).Shrink(0).Children(func() { dropped = w.nativeProgramTable(c, m) })
 				native.Column(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(kit.Colors(c).Hairline).Children(func() { replacement = w.nativeEditor(c, m) })
 			} else {
-				// Let startup choices wrap while retaining room for the paired
-				// schedule fields when the user narrows the editor.
-				kit.Split(c, &w.desktop.split, kit.SplitOptions{Label: m.ResizePanels, MinFirst: 35, MinSecond: max(30, 560/(width-48)*100)}, func() { dropped = w.nativeProgramTable(c, m) }, func() { replacement = w.nativeEditor(c, m) }).Grow(1).MinHeight(0)
+				// Keep WinOne's 40/60 default and proportional splitter limits;
+				// settings wrap and scroll when the inspector is narrowed.
+				kit.Split(c, &w.desktop.split, kit.SplitOptions{Label: m.ResizePanels, MinFirst: 28, MinSecond: 30}, func() { dropped = w.nativeProgramTable(c, m) }, func() { replacement = w.nativeEditor(c, m) }).Grow(1).MinHeight(0)
 			}
 		})
 	})
@@ -212,7 +209,7 @@ func (w *MainWindow) nativeNumber(c *native.Context, value *int, low, high int, 
 	}
 	w.desktop.frameNumberCommits = append(w.desktop.frameNumberCommits, commit)
 	box.Children(func() {
-		input := native.TextInput(c, &state.text).FillWidth().Label(label)
+		input := kit.TextInput(c, &state.text).FillWidth().Label(label)
 		if len(handles) > 0 {
 			input.Bind(handles[0])
 		}

@@ -101,6 +101,7 @@ func TestNativeNormalProgramCanEditFullSchedule(t *testing.T) {
 	tt := native.NewTester(w.nativeView, 1200, 850)
 	m := i18n.For("zh-CN")
 	for _, label := range []string{"Program 000", m.ManagedLaunchOnly, m.ManagedSchedule, m.ManagedFrequency} {
+		revealNativeControl(t, tt, label, 1000, 650)
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
@@ -145,6 +146,7 @@ func TestNativeProgramEditsPersist(t *testing.T) {
 	tt := native.NewTester(w.nativeView, 1200, 850)
 	m := i18n.For("zh-CN")
 	for _, label := range []string{"Program 000", m.ManagedLaunchHidden, m.ManagedSchedule, m.ManagedFrequency} {
+		revealNativeControl(t, tt, label, 1000, 650)
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
@@ -196,7 +198,7 @@ func TestNativeUnselectedEditorShowsSelectionPrompt(t *testing.T) {
 				before := slices.Clone(w.settings.ManagedApps)
 				saves = 0
 				captureNativeTest(t, tt, lang+"-editor-"+scenario)
-				for _, label := range []string{m.ManagedSelectPrompt, m.ManagedSelectHint} {
+				for _, label := range []string{m.ManagedSelectPrompt} {
 					if !tt.HasText(label) {
 						t.Fatalf("unselected editor missing %q", label)
 					}

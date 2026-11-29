@@ -12,7 +12,7 @@ import (
 // Settings use the shared page groups and setting rows. WinTray's own
 // sign-in and maintenance actions stay available in the same design.
 func (w *MainWindow) nativeSettings(c *native.Context, m i18n.Messages) {
-	native.Column(c).Grow(1).FillWidth().Padding(16, 0, 20, 0).Children(func() {
+	native.Scroll(c).Grow(1).MinHeight(0).FillWidth().Padding(16, 0, 20, 0).Children(func() {
 		kit.Page(c, func() {
 			kit.Group(c, icons.Rocket, m.SettingsStartupTitle, "", func() {
 				if kit.Toggle(c, &w.settings.RunAtLogon, m.RunAtLogon, m.RunAtLogonHint).Changed() {
@@ -22,7 +22,7 @@ func (w *MainWindow) nativeSettings(c *native.Context, m i18n.Messages) {
 				if kit.Toggle(c, &w.settings.StartMinimizedToTray, m.StartHidden, "").Disabled(!w.settings.RunAtLogon).Changed() {
 					w.save()
 				}
-				if kit.Toggle(c, &w.settings.ExitAfterManagedAppsCompleted, m.ExitOnDone, m.ExitOnDoneHint).Disabled(!w.settings.RunAtLogon).Changed() {
+				if kit.Toggle(c, &w.settings.ExitAfterManagedAppsCompleted, m.ExitOnDone, kit.Visible(m.ExitOnDoneHint)).Disabled(!w.settings.RunAtLogon).Changed() {
 					w.save()
 				}
 			})
@@ -39,7 +39,7 @@ func (w *MainWindow) nativeSettings(c *native.Context, m i18n.Messages) {
 					{m.RemoveLogonTaskTitle, m.RemoveLogonTaskHint, m.RemoveLogonTask, w.callbacks.OnRemoveLogon},
 					{m.CleanupRestoreTitle, m.CleanupRestoreHint, m.CleanupRestore, w.callbacks.OnCleanupRestore},
 				} {
-					kit.Row(c, action.title, action.hint, func() {
+					kit.Row(c, action.title, kit.Visible(action.hint), func() {
 						if kit.Button(c, action.label, nil, false).Label(action.label).Clicked() && action.run != nil {
 							action.run()
 						}

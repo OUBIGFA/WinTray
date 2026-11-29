@@ -14,15 +14,19 @@ import (
 // MyGo's virtual list retains WinTray's keyboard navigation and drag reorder.
 const collectWidth, orderWidth, controlGap = 36, 80, 16
 
+// MyGo overlays its scrollbar (including the wider pointer target). Reserve
+// a separate lane inside the scroll container, with the same header inset.
+const programScrollbarGutter = 16
+
 func (w *MainWindow) nativeProgramTable(c *native.Context, m i18n.Messages) []string {
 	moveFrom, moveTo := -1, -1
-	listArea := native.Column(c).Fill().Padding(12, 12, 12, 0).Gap(2)
+	listArea := native.Column(c).Fill().Padding(12, 12, 12, 0).Gap(4)
 	dropped := listArea.DroppedFiles()
 	if listArea.FileDragOver() {
 		listArea.Background(kit.Colors(c).Selected)
 	}
 	listArea.Children(func() {
-		native.Row(c).FillWidth().Padding(0, 8, 6, 8).Gap(8).Children(func() {
+		native.Row(c).FillWidth().Shrink(0).Padding(0, 8+programScrollbarGutter, 8, 8).Gap(8).Children(func() {
 			native.Box(c).Width(32).Shrink(0)
 			kit.Caption(c, m.ManagedColumnName).Grow(1).MinWidth(0).SingleLine()
 			native.Row(c).Gap(controlGap).Shrink(0).Children(func() {
@@ -73,7 +77,7 @@ func (w *MainWindow) nativeProgramTable(c *native.Context, m i18n.Messages) []st
 					})
 				})
 			})
-		}).Grow(1).MinHeight(0).Padding(0).Gap(2).Label(m.ProgramsTab)
+		}).Grow(1).MinHeight(0).Padding(0, programScrollbarGutter, 0, 0).Gap(4).Label(m.ProgramsTab)
 		c.SetTheme(theme)
 		if list.Changed() {
 			w.commitNativeEdits()
@@ -96,7 +100,7 @@ func (w *MainWindow) nativeProgramTable(c *native.Context, m i18n.Messages) []st
 func nativeOrderSelect(c *native.Context, value *string, options []string, label string) native.Element {
 	theme := c.Theme()
 	selectBox := native.SelectBase(c, value)
-	trigger := selectBox.Trigger.FillWidth().Padding(6, 4).Gap(0).Radius(theme.Radius).Border(1, theme.Border).Label(label)
+	trigger := selectBox.Trigger.FillWidth().MinHeight(kit.ControlHeight).Padding(8, 4).Gap(0).Radius(theme.Radius).Border(1, theme.Border).Label(label)
 	surface := theme.Surface
 	if trigger.Pressed() || selectBox.Open() {
 		surface = theme.SurfacePressed

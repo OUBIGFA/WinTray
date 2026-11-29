@@ -36,4 +36,5 @@ var (
 	AltArrowDown = load("alt-arrow-down")
 	Check        = load("check")
 	Loader       = load("loader")
+	Info         = load("info-circle")
 )

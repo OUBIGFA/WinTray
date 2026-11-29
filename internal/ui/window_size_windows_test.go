@@ -20,9 +20,9 @@ import (
 	"wintray/internal/i18n"
 )
 
-// Every settings control must be visible without a wheel gesture. Checking
-// both edges also catches a scroll container that merely hides its scrollbar.
-func TestSettingsAndEditorStayFullyVisible(t *testing.T) {
+// WinOne spacing uses independent scroll regions. Every control stays
+// reachable at both splitter limits without moving the page navigation.
+func TestSettingsAndEditorRemainReachable(t *testing.T) {
 	for _, lang := range []string{"zh-CN", "en-US"} {
 		for _, logon := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s/logon=%t", lang, logon), func(t *testing.T) {
@@ -41,36 +41,38 @@ func TestSettingsAndEditorStayFullyVisible(t *testing.T) {
 				check := func(labels []string, x, y float32) {
 					t.Helper()
 					footer, _ := tt.Find(m.ExitApp)
-					before := make(map[string]native.Rect)
+					tabs, _ := tt.Find(m.SettingsTab)
+					tt.Scroll(x, y, 0, -3000)
 					for _, label := range labels {
+						revealNativeControl(t, tt, label, x, y)
 						r, ok := tt.Find(label)
-						if !ok || r.W <= 0 || r.H <= 0 || r.X < 0 || r.X+r.W > mainWindowMinWidth || r.Y < 0 || r.Y+r.H > footer.Y {
+						if !ok || r.W <= 0 || r.H < 20 || r.X < 0 || r.X+r.W > mainWindowMinWidth || r.Y < 0 || r.Y+r.H > footer.Y {
 							t.Errorf("control outside page: %s = %+v, footer=%+v", label, r, footer)
 						}
-						before[label] = r
-					}
-					tt.Scroll(x, y, 0, 1200)
-					for _, label := range labels {
-						if r, ok := tt.Find(label); !ok || r != before[label] {
-							t.Errorf("settings scrolled: %s: %+v -> %+v", label, before[label], r)
+						if got, _ := tt.Find(m.ExitApp); got != footer {
+							t.Fatal("scroll moved footer")
+						}
+						if got, _ := tt.Find(m.SettingsTab); got != tabs {
+							t.Fatal("scroll moved tabs")
 						}
 					}
 				}
 				labels := []string{m.ManagedLaunchNow, m.ManagedWeChatAutoLogin, m.ManagedCloseDelay, m.ManagedScheduleStart, m.ManagedScheduleExit, m.FrequencyDaysLabel, m.FrequencyRunsLabel}
 				check(labels, 1000, 650)
-				// The divider must not squeeze the fixed editor into overflow.
+				// Narrowing the inspector wraps rows while keeping all inputs reachable.
 				divider, _ := tt.Find(m.ResizePanels)
 				tt.Press(divider.X+divider.W/2, divider.Y+40)
 				tt.Move(1100, divider.Y+40)
 				tt.Release(1100, divider.Y+40)
 				check(labels, 1000, 650)
+				revealNativeInput(t, tt, m.FrequencyRunsLabel, 1000, 650)
 				if err := tt.Click(m.FrequencyRunsLabel); err != nil {
 					t.Fatal(err)
 				}
 				if !tt.Focused(m.FrequencyRunsLabel) {
 					t.Fatal("last schedule input is not reachable")
 				}
-				captureNativeTest(t, tt, lang+"-full-editor")
+				captureNativeTest(t, tt, lang+"-narrow-editor-bottom")
 				if err := tt.Click(m.SettingsTab); err != nil {
 					t.Fatal(err)
 				}

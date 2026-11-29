@@ -19,20 +19,20 @@ import (
 // input state; switching tabs commits pending values first.
 func (w *MainWindow) nativeEditor(c *native.Context, m i18n.Messages) []string {
 	var replacement []string
-	native.Column(c).Fill().Padding(12, 4, 12, 20).Children(func() {
+	native.Scroll(c).Fill().Padding(16, 4, 20, 20).Children(func() {
 		entry, ok := w.nativeSelected()
 		if !ok {
-			native.Column(c).Gap(8).Children(func() { kit.Help(c, m.ManagedSelectPrompt); kit.Help(c, m.ManagedSelectHint) })
+			native.Column(c).FillWidth().Padding(24).Children(func() { kit.Help(c, m.ManagedSelectPrompt).TextAlign(native.Center).FillWidth() })
 			return
 		}
 		if w.desktop.detailFor != entry.ID {
 			w.desktop.detailFor = entry.ID
 			w.desktop.detailTab = 0
 		}
-		native.Column(c).Key(entry.ID).FillWidth().Gap(10).Children(func() {
+		native.Column(c).Key(entry.ID).FillWidth().Gap(16).Children(func() {
 			native.Column(c).FillWidth().Gap(4).Children(func() {
 				kit.Heading(c, entry.Name).Role(native.RoleHeading).Level(2).SingleLine().Ellipsis("…").Tooltip(entry.Name).Selectable()
-				native.Row(c).FillWidth().Gap(6).AlignItems(native.Center).Children(func() {
+				native.Row(c).FillWidth().Gap(8).AlignItems(native.Center).Children(func() {
 					button := kit.IconButton(c, icons.FolderOpen, m.ManagedOpenLocation).Tooltip(m.ManagedOpenLocation+"\n"+m.BrowseProgramHint).Size(24, 24).Shrink(0)
 					if button.Clicked() && w.callbacks.OnOpenProgramLocation != nil {
 						w.callbacks.OnOpenProgramLocation(*entry)
@@ -43,7 +43,7 @@ func (w *MainWindow) nativeEditor(c *native.Context, m i18n.Messages) []string {
 			})
 			w.nativeProgramActions(c, m, entry)
 			kit.SubTabs(c, &w.desktop.detailTab, []string{m.CommonSettings, m.MoreSettings}, func(apply func()) { w.commitNativeEdits(); apply() })
-			native.Column(c).FillWidth().Gap(16).Children(func() {
+			native.Column(c).FillWidth().Gap(kit.GroupGap).Children(func() {
 				if w.desktop.detailTab == 0 {
 					kit.Group(c, icons.Rocket, m.LaunchBehavior, "", func() {
 						w.nativeStartMode(c, m, entry)
@@ -53,7 +53,7 @@ func (w *MainWindow) nativeEditor(c *native.Context, m i18n.Messages) []string {
 					kit.Panel(c, func() {
 						nativeInputField(c, m.ProgramName, "", true, func(handle *native.Handle) { w.nativeProgramName(c, m, entry, handle) })
 						nativeInputField(c, m.ManagedAppArgs, m.ManagedArgsHint, true, func(handle *native.Handle) {
-							input := native.TextInput(c, &entry.Args).FillWidth().Placeholder(m.ManagedArgsPlaceholder).Label(m.ManagedAppArgs).Bind(handle)
+							input := kit.TextInput(c, &entry.Args).FillWidth().Placeholder(m.ManagedArgsPlaceholder).Label(m.ManagedAppArgs).Bind(handle)
 							if input.Changed() {
 								w.desktop.argsDirty = true
 							}
@@ -75,7 +75,7 @@ func (w *MainWindow) nativeEditor(c *native.Context, m i18n.Messages) []string {
 						}
 						nativeInputField(c, m.ManagedWorkingDirectory, m.ManagedWorkingDirectoryHint, true, func(handle *native.Handle) {
 							native.Row(c).FillWidth().Gap(8).Children(func() {
-								input := native.TextInput(c, &entry.WorkingDirectory).Grow(1).Shrink(1).MinWidth(0).Label(m.ManagedWorkingDirectory).Bind(handle)
+								input := kit.TextInput(c, &entry.WorkingDirectory).Grow(1).Shrink(1).MinWidth(0).Label(m.ManagedWorkingDirectory).Bind(handle)
 								if input.Changed() {
 									w.desktop.workingDirectoryDirty = true
 								}
@@ -131,7 +131,7 @@ func (w *MainWindow) nativeProgramName(c *native.Context, m i18n.Messages, entry
 	}
 	w.desktop.frameNumberCommits = append(w.desktop.frameNumberCommits, commit)
 	box.Children(func() {
-		input := native.TextInput(c, &state.text).FillWidth().Label(m.ProgramName).Bind(handle)
+		input := kit.TextInput(c, &state.text).FillWidth().Label(m.ProgramName).Bind(handle)
 		if input.Changed() {
 			state.dirty = true
 		}
@@ -223,7 +223,7 @@ func (w *MainWindow) nativeStartMode(c *native.Context, m i18n.Messages, entry *
 				}
 			})
 		})
-	}).Padding(6, 16)
+	})
 	if mode == startNormal {
 		kit.Indented(c, func() { kit.Help(c, m.ManagedLaunchOnlyHint) })
 	}
@@ -233,12 +233,12 @@ func (w *MainWindow) nativeStartMode(c *native.Context, m i18n.Messages, entry *
 		})
 	}
 	if config.IsWeChatExecutable(entry.ExePath) {
-		if kit.Toggle(c, &entry.WeChatAutoLogin, m.ManagedWeChatAutoLogin, m.ManagedWeChatAutoLoginHint).MinHeight(40).Padding(6, 16).Disabled(mode == startHidden).Changed() {
+		if kit.Toggle(c, &entry.WeChatAutoLogin, m.ManagedWeChatAutoLogin, m.ManagedWeChatAutoLoginHint).Disabled(mode == startHidden).Changed() {
 			w.save()
 		}
 	}
 	if config.IsQQExecutable(entry.ExePath) {
-		if kit.Toggle(c, &entry.QQWaitForLogin, m.ManagedQQWaitForLogin, m.ManagedQQWaitForLoginHint).MinHeight(40).Padding(6, 16).Disabled(mode != startToTray).Changed() {
+		if kit.Toggle(c, &entry.QQWaitForLogin, m.ManagedQQWaitForLogin, m.ManagedQQWaitForLoginHint).Disabled(mode != startToTray).Changed() {
 			w.save()
 		}
 	}
@@ -247,45 +247,28 @@ func (w *MainWindow) nativeStartMode(c *native.Context, m i18n.Messages, entry *
 func (w *MainWindow) nativeSchedule(c *native.Context, m i18n.Messages, entry *config.ManagedAppEntry) {
 	plan := &entry.Schedule
 	kit.Group(c, icons.Calendar, m.ScheduleTitle, "", func() {
-		if kit.Toggle(c, &plan.Enabled, m.ManagedSchedule, "").MinHeight(40).Padding(6, 16).Changed() {
+		if kit.Toggle(c, &plan.Enabled, m.ManagedSchedule, "").Changed() {
 			w.save()
 		}
 		if plan.Enabled {
 			kit.Indented(c, func() {
-				// Pair related values so an expanded schedule fits beside the
-				// list at the same window size as the application settings.
-				native.Row(c).FillWidth().Children(func() {
-					w.nativeScheduleNumber(c, m.ManagedScheduleStart, m.ManagedScheduleRangeHint, &plan.StartDelayMinutes, 0, 1440)
-					w.nativeScheduleNumber(c, m.ManagedScheduleExit, m.ManagedScheduleRangeHint, &plan.AutoExitMinutes, 0, 1440)
-				})
+				w.nativeNumberRow(c, m.ManagedScheduleStart, m.ManagedScheduleRangeHint, &plan.StartDelayMinutes, 0, 1440)
+				w.nativeNumberRow(c, m.ManagedScheduleExit, m.ManagedScheduleRangeHint, &plan.AutoExitMinutes, 0, 1440)
 			})
 		}
 		hint := ""
 		if !plan.Enabled {
-			hint = m.ScheduleRequired
+			hint = kit.Visible(m.ScheduleRequired)
 		}
-		if kit.Toggle(c, &plan.FrequencyEnabled, m.ManagedFrequency, hint).MinHeight(40).Padding(6, 16).Disabled(!plan.Enabled).Tooltip(m.ManagedFrequencyHint).Changed() {
+		if kit.Toggle(c, &plan.FrequencyEnabled, m.ManagedFrequency, hint).Disabled(!plan.Enabled).Tooltip(m.ManagedFrequencyHint).Changed() {
 			w.save()
 		}
 		if plan.Enabled && plan.FrequencyEnabled {
 			kit.Indented(c, func() {
-				native.Row(c).FillWidth().Children(func() {
-					w.nativeScheduleNumber(c, m.FrequencyDaysLabel, m.ManagedFrequencyHint, &plan.FrequencyDays, 1, 365)
-					w.nativeScheduleNumber(c, m.FrequencyRunsLabel, m.ManagedFrequencyHint, &plan.FrequencyRuns, 1, 1000)
-				})
+				w.nativeNumberRow(c, m.FrequencyDaysLabel, m.ManagedFrequencyHint, &plan.FrequencyDays, 1, 365)
+				w.nativeNumberRow(c, m.FrequencyRunsLabel, m.ManagedFrequencyHint, &plan.FrequencyRuns, 1, 1000)
 			})
 		}
-	})
-}
-
-func (w *MainWindow) nativeScheduleNumber(c *native.Context, label, hint string, value *int, low, high int) {
-	field := native.Row(c).Basis(0).Grow(1).Padding(6, 16).Gap(8).AlignItems(native.Center).Tooltip(hint)
-	handle := native.Local(field, "field-handle", func() native.Handle { return native.Handle{} })
-	field.Children(func() {
-		if kit.Label(c, label).Basis(0).Grow(1).Clicked() {
-			handle.Focus()
-		}
-		w.nativeNumber(c, value, low, high, label, handle).Width(80)
 	})
 }
 
@@ -297,9 +280,9 @@ func (w *MainWindow) nativeNumberRow(c *native.Context, label, hint string, valu
 func nativeInputField(c *native.Context, label, hint string, stacked bool, control func(*native.Handle)) native.Element {
 	var field native.Element
 	if stacked {
-		field = native.Column(c).FillWidth().Padding(12, 16).Gap(8)
+		field = native.Column(c).FillWidth().Padding(12, kit.RowPadX).Gap(8)
 	} else {
-		field = native.Row(c).FillWidth().MinHeight(kit.RowMinHeight).Padding(10, 16).GapX(16).GapY(8).AlignItems(native.Center).Wrap()
+		field = native.Row(c).FillWidth().MinHeight(kit.RowMinHeight).Padding(12, kit.RowPadX).GapX(24).GapY(8).AlignItems(native.Center).Wrap()
 	}
 	handle := native.Local(field, "field-handle", func() native.Handle { return native.Handle{} })
 	return field.Children(func() {

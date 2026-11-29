@@ -64,8 +64,8 @@ type MainWindow struct {
 	iconsCancel       context.CancelFunc
 }
 
-// Content dimensions fit the complete settings page in both languages. The
-// program editor uses the same space; only the program list needs scrolling.
+// Keep the existing default window size. WinOne's roomier settings and the
+// program list scroll independently inside it while page actions stay fixed.
 const (
 	mainWindowMinWidth  = 1200
 	mainWindowMinHeight = 850

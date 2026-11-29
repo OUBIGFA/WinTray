@@ -17,7 +17,7 @@ type SelectOption struct {
 }
 
 // Select is a drop-down choosing a value by its label: MyGo's select base
-// with the shared field look. It returns whether the choice changed.
+// with WinOne's field look. It returns whether the choice changed.
 func Select(c *ui.Context, selected *string, options []SelectOption) (changed bool, trigger ui.Element) {
 	t, p := c.Theme(), Colors(c)
 	before := *selected
@@ -28,7 +28,7 @@ func Select(c *ui.Context, selected *string, options []SelectOption) (changed bo
 			current = option
 		}
 	}
-	b := sel.Trigger.MinHeight(ControlHeight).Padding(5, 10).Gap(8).Radius(t.Radius).Background(t.Surface).
+	b := sel.Trigger.MinHeight(ControlHeight).Padding(8, 12).Gap(8).Radius(t.Radius).Background(t.Surface).
 		Border(1, t.Border).Justify(ui.SpaceBetween).AlignItems(ui.Center).MinWidth(160)
 	if b.Hovered() {
 		b.Background(t.SurfaceHover)
@@ -43,10 +43,10 @@ func Select(c *ui.Context, selected *string, options []SelectOption) (changed bo
 		ui.Icon(c, icons.AltArrowDown).FontSize(14).TextColor(t.TextMuted).Shrink(0)
 	})
 	sel.Popup(func(panel ui.Element) {
-		panel.Margin(4, 0, 0, 0).Padding(4).Radius(PanelRadius).Background(p.Panel).Border(1, t.Border).
+		panel.Margin(4, 0, 0, 0).Padding(4).Radius(ControlRadius).Background(p.Panel).Border(1, t.Border).
 			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 2*shadowAlpha(t))).MinWidth(180)
 		for _, option := range options {
-			item := sel.Item(option.Value).Padding(6, 10).Gap(8).Radius(t.Radius).AlignItems(ui.Center)
+			item := sel.Item(option.Value).Padding(8, 12).Gap(8).Radius(ItemRadius).AlignItems(ui.Center)
 			chosen := option.Value == *selected
 			if item.Highlighted() {
 				item.Background(t.SurfaceHover)
@@ -57,7 +57,7 @@ func Select(c *ui.Context, selected *string, options []SelectOption) (changed bo
 				}
 				label := ui.Text(c, option.Label).SingleLine().Grow(1).MinWidth(0)
 				if chosen {
-					label.FontWeight(600)
+					label.FontWeight(500)
 					ui.Icon(c, icons.Check).FontSize(14).Shrink(0)
 				}
 			})
@@ -78,12 +78,15 @@ func Segmented(c *ui.Context, selected *string, options []SelectOption, label st
 	}
 	before := index
 	seg := ui.SegmentedBase(c, &index, len(options))
-	seg.Track.Padding(3).Gap(2).Radius(t.Radius+2).Background(t.Surface).Border(1, p.Hairline).Label(label).Wrap().
+	seg.Track.Padding(4).Gap(4).Radius(ControlRadius).Background(t.Surface).Border(1, p.Hairline).Label(label).Wrap().
 		Children(func() {
 			for i, option := range options {
-				item := seg.Segment(i).Padding(5, 12).Gap(6).Radius(t.Radius).AlignItems(ui.Center).Label(option.Label)
+				item := seg.Segment(i).Padding(4, 12).MinHeight(28).Gap(8).Radius(ItemRadius).AlignItems(ui.Center).Label(option.Label)
 				if i == index {
-					item.Background(p.Panel).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, shadowAlpha(t)+0.04))
+					item.Background(p.Panel)
+					if t.Dark {
+						item.Background(t.SurfacePressed)
+					}
 				} else if item.Hovered() {
 					item.Background(t.SurfaceHover)
 				}
@@ -93,7 +96,7 @@ func Segmented(c *ui.Context, selected *string, options []SelectOption, label st
 					}
 					text := ui.Text(c, option.Label).SingleLine()
 					if i == index {
-						text.FontWeight(600)
+						text.FontWeight(500)
 					} else {
 						text.TextColor(t.TextMuted)
 					}
@@ -108,7 +111,8 @@ func Segmented(c *ui.Context, selected *string, options []SelectOption, label st
 }
 
 // PathField shows a chosen path, shortened in the middle when it does not
-// fit, with the action that chooses another; the full path is its tooltip.
+// fit, with the action that chooses another; its accessible description
+// retains the full path without a hover tooltip.
 func PathField(c *ui.Context, path, empty, action string, disabled bool) (choose ui.Element) {
 	t := c.Theme()
 	ui.Row(c).FillWidth().Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
@@ -121,11 +125,19 @@ func PathField(c *ui.Context, path, empty, action string, disabled bool) (choose
 		if path == "" {
 			text.TextColor(t.TextMuted)
 		} else {
-			text.Tooltip(path)
+			text.Description(path)
 		}
 		choose = Button(c, action, icons.FolderOpen, false).Disabled(disabled)
 	})
 	return choose
+}
+
+// TextInput is MyGo's single-line input at ControlHeight, so a field lines
+// up with the button or select beside it. A caller's own Height or Padding
+// still applies after it.
+func TextInput(c *ui.Context, value *string) ui.Element {
+	t := c.Theme()
+	return ui.TextInput(c, value).MinHeight(ControlHeight).Padding(t.Space(2), t.Space(3))
 }
 
 // Itoa formats a count for text.

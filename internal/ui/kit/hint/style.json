@@ -1,0 +1,8 @@
+{
+  "colors": {"background": "#181818", "foreground": "#fafafa", "border": "#3a3a3a"},
+  "fontSize": 13,
+  "radius": 8,
+  "paddingX": 12,
+  "paddingY": 8,
+  "maxWidth": 360
+}
