@@ -9,6 +9,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"wintray/internal/executablecopy"
 	"wintray/internal/shellapp"
 )
 
@@ -83,12 +84,14 @@ func visitRunningProcesses(visit func(uint32, string) bool) {
 // runningProcessStartsByPath returns the oldest instance of each requested
 // executable. Results belong only to this check: caching across checks would
 // confuse restarted processes or reused PIDs. Keys are normalized lower-case
-// paths, and names only prefilter candidates; a full path must still match.
+// paths. Names shortlist ordinary images; recorded runtime copies are checked
+// separately because they may have a different name. A full identity must match.
 func runningProcessStartsByPath(paths []string) map[string]time.Time {
 	if len(paths) == 0 {
 		return nil
 	}
 	wanted := make(map[string][]string)
+	wantedPaths := make(map[string]string)
 	packaged := make(map[string]string)
 	for _, path := range paths {
 		path = strings.ToLower(normalizePath(path))
@@ -102,6 +105,7 @@ func runningProcessStartsByPath(paths []string) map[string]time.Time {
 		base := filepath.Base(path)
 		name := normalizeIdentity(strings.TrimSuffix(base, filepath.Ext(base)))
 		wanted[name] = append(wanted[name], path)
+		wantedPaths[path] = path
 	}
 	if len(wanted) == 0 && len(packaged) == 0 {
 		return nil
@@ -111,7 +115,7 @@ func runningProcessStartsByPath(paths []string) map[string]time.Time {
 	visitRunningProcesses(func(pid uint32, name string) bool {
 		name = strings.TrimSpace(name)
 		candidates := wanted[normalizeIdentity(strings.TrimSuffix(name, filepath.Ext(name)))]
-		if pid == 0 || (len(candidates) == 0 && len(packaged) == 0) {
+		if pid == 0 {
 			return true
 		}
 		h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
@@ -120,10 +124,15 @@ func runningProcessStartsByPath(paths []string) map[string]time.Time {
 		}
 		defer windows.CloseHandle(h)
 		path := ""
-		if len(candidates) > 0 {
+		if len(wanted) > 0 {
 			size := uint32(len(buf))
 			if windows.QueryFullProcessImageName(h, 0, &buf[0], &size) == nil {
 				path = normalizePath(windows.UTF16ToString(buf[:size]))
+			}
+		}
+		if path != "" {
+			if source := wantedPaths[strings.ToLower(normalizePath(executablecopy.Source(path)))]; source != "" {
+				candidates = append(candidates, source)
 			}
 		}
 		packagedPath := ""
@@ -176,11 +185,8 @@ func processIdentityMatches(pid uint32, exeName, expectedPath, targetIdentity st
 		if ext := filepath.Ext(base); ext != "" {
 			base = base[:len(base)-len(ext)]
 		}
-		if normalizeIdentity(base) != targetIdentity {
-			return false
-		}
 		if expectedPath == "" {
-			return true
+			return normalizeIdentity(base) == targetIdentity
 		}
 	}
 

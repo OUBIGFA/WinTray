@@ -95,6 +95,11 @@ func runWindowEnumerationReentry(t *testing.T, includeHidden bool) {
 		win.PostMessage(hwnd, win.WM_APP+42, 0, 0)
 	}()
 	var msg win.MSG
+	// GetMessage can reenter our title callback, whose process scan grows the
+	// Go stack. Keep the native output buffer stable across that callback.
+	var pin runtime.Pinner
+	pin.Pin(&msg)
+	defer pin.Unpin()
 	for win.GetMessage(&msg, 0, 0, 0) > 0 {
 		win.TranslateMessage(&msg)
 		win.DispatchMessage(&msg)

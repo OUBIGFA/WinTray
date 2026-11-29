@@ -11,18 +11,22 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"wintray/internal/executablecopy"
 )
 
-// executablePathsMatch also recognizes signed launcher/main-image pairs. A
-// matching name alone is never sufficient: the main image must be below the
-// launcher's directory and both files must have the same trusted signing
-// certificate. This works after a short-lived launcher has already exited.
+// executablePathsMatch recognizes recorded identical copies and signed
+// launcher/main-image pairs. A name alone never authorizes another image:
+// signed main images must remain below their launcher's installation directory.
+// Both associations survive a short-lived launcher's exit.
 func executablePathsMatch(actual, expected string) bool {
 	actual, expected = normalizePath(actual), normalizePath(expected)
 	if actual == "" || expected == "" {
 		return false
 	}
 	if strings.EqualFold(actual, expected) {
+		return true
+	}
+	if source := executablecopy.Source(actual); source != "" && strings.EqualFold(normalizePath(source), expected) {
 		return true
 	}
 	if !launcherMainPath(actual, expected) {

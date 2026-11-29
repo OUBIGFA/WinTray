@@ -4,6 +4,7 @@ package traybox
 
 import (
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/lxn/win"
 	"golang.org/x/sys/windows"
+	"wintray/internal/executablecopy"
 	"wintray/internal/shellapp"
 )
 
@@ -25,8 +27,10 @@ func processesByPath(wanted map[string]bool) map[uint32]string {
 	}
 	out := make(map[uint32]string)
 	includePackaged := false
+	names := make(map[string]bool, len(wanted))
 	for path := range wanted {
 		includePackaged = includePackaged || shellapp.IsPath(path)
+		names[strings.ToLower(filepath.Base(path))] = true
 	}
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {
@@ -46,7 +50,15 @@ func processesByPath(wanted map[string]bool) map[uint32]string {
 		}
 		path, ok := resolved[image]
 		if !ok {
-			path = canonicalIconPath(image)
+			// The periodic copy check must not open and canonicalize every
+			// unrelated image. Names only shortlist direct paths; a recorded
+			// renamed copy still has to pass its independent content check.
+			if names[strings.ToLower(filepath.Base(image))] {
+				path = canonicalIconPath(image)
+			}
+			if !wanted[path] {
+				path = canonicalIconPath(executablecopy.Source(image))
+			}
 			resolved[image] = path
 		}
 		if wanted[path] {
@@ -69,7 +81,33 @@ func processMatchesPath(pid uint32, path string) bool {
 	if shellapp.IsPath(path) {
 		return strings.EqualFold(shellapp.ProcessPath(pid), path)
 	}
-	return strings.EqualFold(processPath(pid), path)
+	actual := processPath(pid)
+	return strings.EqualFold(actual, path) || strings.EqualFold(canonicalIconPath(executablecopy.Source(actual)), path)
+}
+
+// Explorer filters by the actual owner image. Include verified runtime copies
+// while retaining configured paths for processes that have not started yet.
+func expandSelectionPaths(paths []string) []string {
+	wanted := make(map[string]bool, len(paths))
+	for _, path := range paths {
+		if strings.EqualFold(filepath.Ext(path), ".exe") {
+			wanted[path] = true
+		}
+	}
+	for pid := range processesByPath(wanted) {
+		if actual := processPath(pid); actual != "" {
+			wanted[actual] = true
+		}
+	}
+	for _, path := range paths {
+		wanted[path] = true
+	}
+	result := make([]string, 0, len(wanted))
+	for path := range wanted {
+		result = append(result, path)
+	}
+	sort.Strings(result)
+	return result
 }
 
 // processImagePath leaves canonicalization to the caller so a snapshot can

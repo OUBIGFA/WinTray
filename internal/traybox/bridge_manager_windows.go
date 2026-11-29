@@ -17,6 +17,7 @@ import (
 type bridgeManager struct {
 	mu         sync.Mutex
 	paths      []string
+	routes     []string // configured paths plus verified running copies
 	target     shellEndpoint
 	lease      *bridgeLease
 	failed     error
@@ -119,6 +120,7 @@ func (m *bridgeManager) apply(paths []string, change func() error) error {
 	if m.closed {
 		return errors.New("tray bridge is closed")
 	}
+	routes := expandSelectionPaths(paths)
 	added := false
 	if len(paths) != 0 {
 		if !m.active() {
@@ -133,8 +135,8 @@ func (m *bridgeManager) apply(paths []string, change func() error) error {
 	// Keep removals routed until their original visibility has been restored.
 	// Additions are allowed at the receiver but not collected until change.
 	if m.lease != nil && len(paths) != 0 {
-		union := slices.Clone(m.paths)
-		for _, path := range paths {
+		union := slices.Clone(m.routes)
+		for _, path := range routes {
 			if !Contains(union, path) {
 				union = append(union, path)
 			}
@@ -151,16 +153,17 @@ func (m *bridgeManager) apply(paths []string, change func() error) error {
 			return errors.Join(err, m.cancel())
 		}
 		if m.lease != nil {
-			return errors.Join(err, m.lease.selectPaths(m.paths))
+			return errors.Join(err, m.lease.selectPaths(m.routes))
 		}
 		return err
 	}
 	m.paths = slices.Clone(paths)
+	m.routes = routes
 	var err error
 	if len(paths) == 0 {
 		err = m.cancel()
 	} else {
-		err = m.lease.selectPaths(paths)
+		err = m.lease.selectPaths(routes)
 		if err == nil && added {
 			err = m.lease.activate()
 		}
@@ -189,17 +192,22 @@ func (m *bridgeManager) poll(refresh bool) error {
 	if m.lease != nil && m.lease.alive != nil && !m.lease.alive() {
 		return m.fail(errors.New("shell bridge stopped responding; collection released"))
 	}
-	if m.lease != nil && (added || refresh) {
-		if err := m.lease.selectPaths(m.paths); err != nil {
+	// A launcher may exit before its renamed UI starts. Refresh the native
+	// filter when verified copies appear, without reinstalling the bridge.
+	routes := expandSelectionPaths(m.paths)
+	changed := !slices.Equal(routes, m.routes)
+	if m.lease != nil && (added || refresh || changed) {
+		if err := m.lease.selectPaths(routes); err != nil {
 			return m.fail(err)
 		}
+		m.routes = routes
 	}
 	if added {
 		if err := m.lease.activate(); err != nil {
 			return m.fail(err)
 		}
 	}
-	if m.lease != nil && (refresh || added) {
+	if m.lease != nil && (refresh || added || changed) {
 		m.refresh(m.paths)
 	}
 	return nil
@@ -220,7 +228,7 @@ func (m *bridgeManager) updateHosted() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.lease != nil {
-		return m.lease.selectPaths(m.paths)
+		return m.lease.selectPaths(m.routes)
 	}
 	return nil
 }
