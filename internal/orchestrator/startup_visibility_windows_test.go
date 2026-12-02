@@ -32,8 +32,25 @@ var fixtureFormCloses int
 var fixtureEscapeMode string
 var fixtureEscapes int
 var fixtureLayeredChanges int
+var fixtureShellEvents = make(map[uintptr][]uintptr)
+var fixtureShellHook = syscall.NewCallback(func(code int32, hwnd, data uintptr) uintptr {
+	if code == 1 || code == 2 {
+		fixtureShellEvents[hwnd] = append(fixtureShellEvents[hwnd], uintptr(code))
+	}
+	r, _, _ := user32.NewProc("CallNextHookEx").Call(0, uintptr(code), hwnd, data)
+	return r
+})
 var fixtureProc = syscall.NewCallback(func(hwnd win.HWND, msg uint32, w uintptr, l unsafe.Pointer) uintptr {
 	switch msg {
+	case win.WM_APP + 26:
+		// Drain actual WH_SHELL events on the fixture's own UI thread. This
+		// avoids relying on Explorer's desktop-specific message forwarding.
+		events := fixtureShellEvents[w]
+		if len(events) == 0 {
+			return 0
+		}
+		fixtureShellEvents[w] = events[1:]
+		return events[0]
 	case win.WM_STYLECHANGING:
 		// Observe even temporary changes: restoring the final style does not
 		// repair a renderer initialized while its own/class DC was layered.
@@ -116,6 +133,13 @@ func TestStartupVisibilityProcess(t *testing.T) {
 		return
 	}
 	runtime.LockOSThread()
+	if strings.HasPrefix(os.Args[4], "taskbar") {
+		hook, _, _ := user32.NewProc("SetWindowsHookExW").Call(10, fixtureShellHook, 0, uintptr(win.GetCurrentThreadId())) // WH_SHELL
+		if hook == 0 {
+			os.Exit(4)
+		}
+		defer user32.NewProc("UnhookWindowsHookEx").Call(hook)
+	}
 	fixtureRefusesClose = os.Args[4] == "refuse" || os.Args[4] == "taskbar-refuse"
 	fixturePartiallyRefusesClose = os.Args[4] == "partial"
 	if strings.HasPrefix(os.Args[4], "escape-") {

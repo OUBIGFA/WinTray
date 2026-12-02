@@ -3,6 +3,7 @@
 package traybox
 
 import (
+	"os"
 	"runtime"
 	"testing"
 	"unsafe"
@@ -33,7 +34,28 @@ func queryListenerRect(l *listener, b []byte) uintptr {
 func TestCollectedIconPositionUsesShell32WireLayout(t *testing.T) {
 	for i, guid := range [][16]byte{{}, {1, 2, 3, 4, 5}} {
 		t.Run([]string{"HWND and uID", "GUID"}[i], func(t *testing.T) {
-			f, l := selectedListener(t)
+			self, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := startFakeShell(t)
+			l, err := startListener(listenerConfig{
+				className: "WinTrayTestTray",
+				target:    func(win.HWND) win.HWND { return f.target },
+				cursorPosition: func(p *win.POINT) bool {
+					*p = win.POINT{X: -200, Y: 300}
+					return true
+				},
+			}, "", []string{self}, quietLogger{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				f.result.Store(1)
+				if err := l.stop(); err != nil {
+					t.Errorf("stop test listener: %v", err)
+				}
+			})
 			flags := uint32(nifMessage)
 			if guid != [16]byte{} {
 				flags |= nifGUID
@@ -48,6 +70,9 @@ func TestCollectedIconPositionUsesShell32WireLayout(t *testing.T) {
 			if width <= 0 || height <= 0 {
 				t.Errorf("collected icon has no usable rectangle: origin=(%d,%d) size=(%d,%d), guid=%x", left, top, width, height, guid)
 			}
+			if left > -200 || left+width <= -200 || top > 300 || top+height <= 300 {
+				t.Errorf("collected rectangle does not contain the click: (%d,%d) %dx%d", left, top, width, height)
+			}
 			// A query for another icon must not invent a position.
 			if got := queryListenerRect(l, rectWire(owner, 99, 1, [16]byte{})); got != 0 {
 				t.Errorf("unknown icon returned a fabricated position: %#x", got)
@@ -57,5 +82,33 @@ func TestCollectedIconPositionUsesShell32WireLayout(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func TestCollectedIconPositionForwardsWhenCursorIsUnavailable(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := startFakeShell(t)
+	l, err := startListener(listenerConfig{
+		className:      "WinTrayTestTray",
+		target:         func(win.HWND) win.HWND { return f.target },
+		cursorPosition: func(*win.POINT) bool { return false },
+	}, "", []string{self}, quietLogger{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		f.result.Store(1)
+		if err := l.stop(); err != nil {
+			t.Errorf("stop test listener: %v", err)
+		}
+	})
+	owner := uint32(f.program)
+	send(l, trayRequest{message: nimAdd, hwnd: owner, uid: 37, flags: nifMessage, callback: testCallback})
+	f.result.Store(0x300020)
+	if got := queryListenerRect(l, rectWire(owner, 37, 2, [16]byte{})); got != 0x300020 {
+		t.Fatalf("cursor read failure did not preserve Explorer's answer: %#x", got)
 	}
 }

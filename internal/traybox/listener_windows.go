@@ -103,6 +103,9 @@ type listenerConfig struct {
 	hostedOwners *sync.Map
 	// target returns the window requests are passed on to.
 	target func(self win.HWND) win.HWND
+	// Cursor reads are a desktop-dependent OS boundary. Protocol tests provide
+	// coordinates without reading or moving the user's input-desktop pointer.
+	cursorPosition func(*win.POINT) bool
 	// native receives Shell tray packets through the private broker.
 	// Protocol tests send packets directly to an isolated fake shell.
 	native      bool
@@ -188,6 +191,9 @@ var (
 var errListenerRunning = errors.New("the tray icon listener is already running")
 
 func startListener(cfg listenerConfig, selfPath string, paths []string, logger Logger) (*listener, error) {
+	if cfg.cursorPosition == nil {
+		cfg.cursorPosition = win.GetCursorPos
+	}
 	// A global Shell_TrayWnd changes what unrelated taskbar clients find.
 	// Refuse it even in tests so the old interception path cannot return.
 	if strings.EqualFold(cfg.className, trayWindowClass) {
@@ -705,7 +711,7 @@ func (l *listener) onIconRect(wParam, lParam uintptr, data []byte) uintptr {
 		return l.forward(win.WM_COPYDATA, wParam, lParam)
 	}
 	var cursor win.POINT
-	if !win.GetCursorPos(&cursor) {
+	if !l.cfg.cursorPosition(&cursor) {
 		return l.forward(win.WM_COPYDATA, wParam, lParam)
 	}
 	// Do not ask Explorer first: hidden icons may have stale positions, and

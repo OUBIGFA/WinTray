@@ -181,5 +181,11 @@ func isUnmanageableWindow(window ManagedWindowInfo) bool {
 		return true
 	}
 
+	// Windows creates input indicators in application processes. Their PID
+	// matches the app, but they are system UI and cannot close into its tray.
+	if className == "uac input indicator" || className == "uac_inputindicatoroverlaywnd" {
+		return true
+	}
+
 	return false
 }
