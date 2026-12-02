@@ -16,14 +16,23 @@ if (Test-Path $localConfig) {
   . $localConfig
 }
 
-if (-not $Version) {
-  $versionSource = [IO.File]::ReadAllText((Join-Path $root 'internal/version/version.go'))
-  $match = [regex]::Match($versionSource, 'var Number = "(\d+\.\d+\.\d+)"')
-  if (-not $match.Success) { throw 'Could not read the application version' }
-  $Version = $match.Groups[1].Value
+if ($Version) {
+  $Version = $Version.TrimStart('v')
+  if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version must be X.Y.Z or vX.Y.Z' }
+  $buildVersion = $Version
+} else {
+  $description = & git describe --tags --long --dirty --match 'v[0-9]*'
+  if ($LASTEXITCODE -ne 0 -or $description -notmatch '^v(\d+\.\d+\.\d+)-(\d+)-g([0-9a-f]+)(-dirty)?$') {
+    throw 'Could not resolve the Git version. Pass -Version vX.Y.Z.'
+  }
+  # NSIS needs a numeric product version; visible labels retain development identity.
+  $Version = $Matches[1]
+  $buildVersion = $Version
+  if ($Matches[2] -ne '0' -or $Matches[4]) {
+    $buildVersion = "$Version-dev.$($Matches[2])+g$($Matches[3])"
+    if ($Matches[4]) { $buildVersion += '.dirty' }
+  }
 }
-$Version = $Version.TrimStart('v')
-if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version must be X.Y.Z or vX.Y.Z' }
 if (-not $NsisExe) {
   $candidate = Get-Command makensis.exe -ErrorAction SilentlyContinue
   if ($candidate) { $NsisExe = $candidate.Source }
@@ -55,10 +64,7 @@ $exe = Join-Path $out "WinTray.exe"
 $manifestSource = Join-Path $PSScriptRoot "WinTray.exe.manifest"
 $manifestTarget = "$exe.manifest"
 
-$ldflags = "-s -w -H=windowsgui"
-if ($Version) {
-  $ldflags += " -X wintray/internal/version.Number=$($Version.TrimStart('v'))"
-}
+$ldflags = "-s -w -H=windowsgui -X wintray/internal/version.Number=$buildVersion"
 
 & $goCommand build -trimpath -ldflags $ldflags -o $exe ./cmd/wintray
 if ($LASTEXITCODE -ne 0) {
@@ -150,7 +156,7 @@ Compress-Archive -Path (Join-Path $portableDir "*") -DestinationPath $tempZipTar
 # the user data directory and is therefore preserved during uninstall.
 $setupTarget = Join-Path $publishDir "WinTray-Setup.exe"
 $setupTemp = Join-Path $scratch "WinTray-Setup.exe"
-& $NsisExe /V2 /INPUTCHARSET UTF8 "/DWINTRAY_PAYLOAD_DIR=$portableDir" "/DWINTRAY_OUTPUT=$setupTemp" "/DWINTRAY_VERSION=$Version" (Join-Path $PSScriptRoot 'installer.nsi')
+& $NsisExe /V2 /INPUTCHARSET UTF8 "/DWINTRAY_PAYLOAD_DIR=$portableDir" "/DWINTRAY_OUTPUT=$setupTemp" "/DWINTRAY_VERSION=$Version" "/DWINTRAY_DISPLAY_VERSION=$buildVersion" (Join-Path $PSScriptRoot 'installer.nsi')
 if ($LASTEXITCODE -ne 0) { throw "installer build failed" }
 
 # Replace the fixed deliverables only after both build successfully.

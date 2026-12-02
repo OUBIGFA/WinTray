@@ -1,4 +1,4 @@
-// Package design holds the visual vocabulary shared by every native WinOne window.
+// Package design defines WinTray's theme values, adapted from WinOne.
 package design
 
 import "github.com/egoist/mygo/ui"

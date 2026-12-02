@@ -49,7 +49,7 @@ func (t *AppTasks) launchNow(entry config.ManagedAppEntry) error {
 				continue
 			}
 			if len(task.Actions.Exec) != 1 || !strings.Contains(task.Registration.Description, "wintray-app-") {
-				return errors.New("registered WinTray task was edited outside WinTray; save settings again before testing")
+				return errors.New("registered WinTray task was edited outside WinTray; edit the program's settings to retry")
 			}
 			action := task.Actions.Exec[0]
 			matches := sameExecutablePath(action.Command, entry.ExePath)
@@ -57,7 +57,7 @@ func (t *AppTasks) launchNow(entry config.ManagedAppEntry) error {
 				matches = matchesStartupHelper(action.Arguments, entry.ExePath)
 			}
 			if !matches {
-				return errors.New("registered task targets another executable; save settings again before testing")
+				return errors.New("registered task targets another executable; edit the program's settings to retry")
 			}
 			name = wanted
 			break

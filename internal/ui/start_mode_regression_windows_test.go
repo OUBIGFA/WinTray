@@ -19,7 +19,8 @@ func TestNativeStartupModeReplacesSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	messages := i18n.For("zh-CN")
-	if _, found := tester.Find(messages.ManagedEnabled); found {
+	// Keep the removed label here as a regression fixture, not current UI copy.
+	if _, found := tester.Find("开机启动此程序"); found {
 		t.Fatal("removed per-program startup switch is still visible")
 	}
 	normal, found := tester.Find(messages.ManagedLaunchOnly)

@@ -3,8 +3,9 @@
 // -ldflags "-X wintray/internal/version.Number=1.2.3".
 package version
 
-// Number is the released version of this build.
-var Number = "3.7.0"
+// Number identifies this build. Packaging injects a tag or development revision;
+// a plain go build must not claim to be a published release.
+var Number = "dev"
 
 const (
 	// RepositoryURL is the upstream project page, also used as the download

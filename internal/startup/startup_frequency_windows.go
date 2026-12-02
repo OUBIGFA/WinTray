@@ -208,7 +208,7 @@ func (t *AppTasks) frequencyTaskName(entry config.ManagedAppEntry) (string, erro
 	name := t.namePrefix + entry.ID
 	migration, ok := state.Apps[name]
 	if !ok || !migration.Frequency || !sameExecutablePath(migration.ExePath, entry.ExePath) {
-		return "", errors.New("startup frequency takeover is not ready; save settings again")
+		return "", errors.New("startup frequency takeover is not ready; edit the program's settings to retry")
 	}
 	if migration.NativeTask != nil {
 		name = migration.NativeTask.Name
@@ -250,7 +250,7 @@ func (t *AppTasks) frequencyTaskName(entry config.ManagedAppEntry) (string, erro
 	}
 	for _, entry := range entries {
 		if entry.enabled {
-			return "", errors.New("original startup was re-enabled outside WinTray; save settings again")
+			return "", errors.New("original startup was re-enabled outside WinTray; edit the program's settings to retry")
 		}
 	}
 	return name, nil

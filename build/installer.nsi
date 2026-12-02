@@ -11,6 +11,9 @@ SetCompressor /SOLID lzma
 !ifndef WINTRAY_OUTPUT
   !error "WINTRAY_OUTPUT is required"
 !endif
+!ifndef WINTRAY_DISPLAY_VERSION
+  !define WINTRAY_DISPLAY_VERSION "${WINTRAY_VERSION}"
+!endif
 !ifndef WINTRAY_REGISTRY_KEY
   !define WINTRAY_REGISTRY_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\WinTray"
 !endif
@@ -24,7 +27,7 @@ ShowUninstDetails show
 VIProductVersion "${WINTRAY_VERSION}.0"
 VIAddVersionKey ProductName "WinTray"
 VIAddVersionKey FileDescription "WinTray Setup"
-VIAddVersionKey FileVersion "${WINTRAY_VERSION}"
+VIAddVersionKey FileVersion "${WINTRAY_DISPLAY_VERSION}"
 VIAddVersionKey LegalCopyright "Copyright (c) OUBIGFA"
 !define MUI_ICON "..\internal\branding\assets\logo.ico"
 !define MUI_UNICON "..\internal\branding\assets\logo.ico"
@@ -111,7 +114,7 @@ Section "WinTray"
   CreateShortCut "$SMPROGRAMS\WinTray\Uninstall.lnk" "$INSTDIR\Uninstall.exe"
 !endif
   WriteRegStr HKCU "${WINTRAY_REGISTRY_KEY}" "DisplayName" "WinTray"
-  WriteRegStr HKCU "${WINTRAY_REGISTRY_KEY}" "DisplayVersion" "${WINTRAY_VERSION}"
+  WriteRegStr HKCU "${WINTRAY_REGISTRY_KEY}" "DisplayVersion" "${WINTRAY_DISPLAY_VERSION}"
   WriteRegStr HKCU "${WINTRAY_REGISTRY_KEY}" "Publisher" "OUBIGFA"
   WriteRegStr HKCU "${WINTRAY_REGISTRY_KEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${WINTRAY_REGISTRY_KEY}" "DisplayIcon" "$INSTDIR\WinTray.exe"

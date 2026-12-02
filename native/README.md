@@ -2,7 +2,7 @@
 
 ## 边界
 
-目标是修复 issue #4 的全局假任务栏干扰，同时保留普通权限收纳管理员程序的体验。
+从 v3.3.3 起，Explorer 接收端桥接取代应用侧桥接，修复 issue #4 的全局假任务栏干扰。当前实现保留普通权限收纳管理员程序的能力。
 
 - 不创建 `Shell_TrayWnd`，不改变任务栏父窗口、位置、样式、置顶顺序或原生布局子窗口。
 - 不向 QQ、剪贴板等被收纳应用加载组件，不请求提权、不修改第三方或系统文件。
@@ -24,7 +24,9 @@
 
 ## 构建与验证
 
-需要 Windows、Go、Visual Studio C++ Build Tools（x86/x64 和 Windows SDK），使用静态 CRT。
+工具要求见[构建说明](../build/README.md)。原生组件使用静态 CRT。
+
+以下桌面测试必须在独立私有桌面中运行。测试程序、驱动和截图工具须使用同一私有桌面及独立数据目录。不要关闭或操作用户正在运行的 WinTray。工具无法隔离桌面时，停止桌面验证并记录阻碍。
 
 ```powershell
 ./build/native.ps1 -OutputDir dist/native -Test
@@ -35,7 +37,7 @@ Remove-Item Env:WINTRAY_SHELL_BRIDGE_TEST
 
 隔离构建使用私有测试 Shell 类，验证跨进程握手、原样返回、选择、重复拒绝，以及 broker 延迟后的自动恢复和迟到消息不重放。真实 Shell32 测试覆盖 32/64 位自动重收纳、点击打开窗口、暂停期间程序自行隐藏/删除图标。未选中消息与普通消息不等待 broker。它不创建假任务栏，也不进入发布包。
 
-真实桌面验证先关闭 WinTray，临时程序会短暂显示窗口和菜单：
+以下集成测试会创建窗口和菜单，同样须在私有桌面中运行：
 
 ```powershell
 $env:WINTRAY_TRAY_LIVE_TEST = '1'
@@ -52,6 +54,8 @@ Remove-Item Env:WINTRAY_UI_TEST
 
 测试覆盖 x86/x64、ANSI/Unicode、GUID/句柄标识、原生图标更新与回调、取消与重接管、外部启动、崩溃恢复，以及未受管理程序查到的任务栏身份/几何/布局不变。
 
-鼠标拖动需另设 `WINTRAY_TRAY_DRAG_LIVE_TEST=1`；只拖临时图标，测试鼠标需保持空闲。`WINTRAY_EXISTING_OWNER_PATHS` 是明确操作现有程序的单独 opt-in，不是常规测试的一部分。具体第三方软件的视觉效果不能仅由通用测试推断为完全兼容。
+测试结束后，只关闭本次创建的进程并释放私有桌面。
+
+鼠标拖动测试需另设 `WINTRAY_TRAY_DRAG_LIVE_TEST=1`。驱动必须能在私有桌面发送输入，否则跳过并记录原因。`WINTRAY_EXISTING_OWNER_PATHS` 只可指定本次隔离测试创建的实例；操作用户现有程序需要单独授权。通用测试不代表已验证所有第三方软件。
 
 包内为主程序、恢复程序及两种架构的 `WinTray-Bridge.exe`、`WinTray-ShellBridge.dll`。不再使用/打包应用侧桥接或 MinHook。

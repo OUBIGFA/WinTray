@@ -12,9 +12,11 @@ English | [简体中文](README.md)
 
 WinTray starts programs, closes their windows, or runs background scripts when you sign in to Windows. In this guide, startup means startup after Windows sign-in.
 
-![WinTray program management](image/01.png)
+These screenshots show v3.6.0. Version v3.7.1 removed **Start this program at sign-in** and the separate **Change** column, and added **Installed apps**. The current branch also contains unreleased interface changes. Check the [release notes](https://github.com/OUBIGFA/WinTray/releases/latest) for features in the download.
 
-![WinTray settings page](image/02.png)
+![WinTray v3.6.0 program management](image/01.png)
+
+![WinTray v3.6.0 settings page](image/02.png)
 
 ## Download and use
 
@@ -29,7 +31,8 @@ Download one of these files from [Releases](../../releases).
 2. Select a program.
 3. In **Startup & schedule**, select a mode under **How it starts**.
 4. For automatic launches through WinTray, turn on **Start at sign-in** in **Settings**.
-5. Use **Launch Now** to check the launch behavior. Check automatic startup at the next Windows sign-in.
+5. Use **Launch Now** to check the launch behavior.
+6. Check automatic startup at the next Windows sign-in.
 
 Changes save automatically. For names, arguments, working directories, and numbers, press `Enter` or leave the field to save.
 
@@ -79,7 +82,7 @@ For desktop programs, WinTray uses the arguments and working directory in **Prog
 
 **Launch Now** uses the selected launch mode.
 
-Existing settings remain usable. On upgrade, paused programs without **Custom timing** switch to **Start normally**.
+When upgrading from v3.7.0 or earlier to v3.7.1, programs with **Start this program at sign-in** off and **Custom timing** off switch to **Start normally**.
 
 ### Close to tray
 
@@ -149,7 +152,7 @@ Turn on **Tray** in the program list to move the program's existing tray icons i
 | --- | --- |
 | Sign-in | Set WinTray startup, hide its main window at sign-in, or exit after sign-in tasks finish |
 | Timing | **Launch interval (seconds)**: default 3, range 0–120. **Window wait limit (seconds)**: default 10, range 0–120 |
-| Troubleshooting | Open logs, remove the WinTray sign-in task, or reset all data |
+| Troubleshooting | Open logs, remove WinTray startup entries, or reset all data |
 
 The launch interval applies only to programs that WinTray starts automatically. A value of 0 means no wait. It does not apply to **Launch at boot**, original startup entries, or **Launch Now**.
 
@@ -188,8 +191,8 @@ If original startup cannot be restored, follow the error message and retry. Keep
 
 - **Main window is missing**: Left-click the WinTray tray icon, or run `WinTray.exe` again.
 - **Program is not closed to the tray**: Enable WinTray startup and select **Close to tray** for the program. If the window appears slowly, increase **Window wait limit (seconds)**.
-- **QQ cannot sign in or exits**: Increase **Wait before closing (sec)**, or use **Start normally**.
-- **Problem continues**: In **Settings → Troubleshooting**, select **Open Logs**.
+- **QQ cannot sign in or exits**: Turn on **Close after login**, then complete login in QQ. If WinTray cannot recognize the main window, use **Start normally**.
+- **Problem continues**: In **Settings → Troubleshooting → Logs**, select **Open**.
 
 When WinTray detects original startup, it waits for Windows to start the program. It does not launch another instance after a timeout or when the program is already running. Detection covers registry `Run` entries, Startup-folder shortcuts, and supported scheduled tasks at sign-in.
 
@@ -199,7 +202,7 @@ When WinTray detects original startup, it waits for Windows to start the program
 | --- | --- |
 | Run WinTray | Windows 10 / 11; no additional runtime. Tray collection requires Windows 11 |
 | Run scripts | The required interpreter and script dependencies |
-| Build and package | Windows, Go 1.27.3 or later, Visual Studio C++ Build Tools (x86/x64 tools and Windows SDK), and NSIS 3 |
+| Build and package | See the [build instructions](build/README.md#build-and-check) |
 
 ## License
 
