@@ -25,8 +25,12 @@ var shared = func() style {
 }()
 
 // Colors returns a complete pair: no caller mixes a dark surface with the
-// current window's ordinary foreground.
-func Colors(_ bool) (background, foreground, border ui.Color) {
+// current window's ordinary foreground. Dark mode lifts the tooltip one step
+// above the panel surface so it remains distinct against Eigengrau panels.
+func Colors(dark bool) (background, foreground, border ui.Color) {
+	if dark {
+		return ui.Hex("#272733"), ui.Hex("#ededed"), ui.Hex("#3a3a4a")
+	}
 	colors := shared.Colors
 	return ui.Hex(colors.Background), ui.Hex(colors.Foreground), ui.Hex(colors.Border)
 }

@@ -12,7 +12,7 @@ import (
 // Settings use the shared page groups and setting rows. WinTray's own
 // sign-in and maintenance actions stay available in the same design.
 func (w *MainWindow) nativeSettings(c *native.Context, m i18n.Messages) {
-	native.Scroll(c).Grow(1).MinHeight(0).FillWidth().Padding(16, 0, 20, 0).Children(func() {
+	native.Scroll(c).Grow(1).MinHeight(0).FillWidth().Padding(20, 20, 24, 20).Children(func() {
 		kit.Page(c, func() {
 			kit.Group(c, icons.Rocket, m.SettingsStartupTitle, "", func() {
 				if kit.Toggle(c, &w.settings.RunAtLogon, m.RunAtLogon, m.RunAtLogonHint).Changed() {

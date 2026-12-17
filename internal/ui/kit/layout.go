@@ -18,20 +18,20 @@ const (
 	PageWidth = 880
 	// WidePageWidth bounds work areas such as lists beside details.
 	WidePageWidth = 1200
-	// GroupGap separates groups on a page.
-	GroupGap = 40
+	// GroupGap separates groups on a page (>= 2x inner spacing).
+	GroupGap = 28
 	// HeadingGap separates a group's heading from its rows.
-	HeadingGap = 12
+	HeadingGap = 10
 	// RowMinHeight is the height of a one-line setting row.
-	RowMinHeight = 64
+	RowMinHeight = 52
 	// RowPadX and RowPadY are a panel row's inner padding; rows built by
 	// hand inside a panel use them so every line keeps one inset.
-	RowPadX = 24
-	RowPadY = 16
+	RowPadX = 20
+	RowPadY = 12
 	// IndentWidth moves dependent options under the row they depend on.
-	IndentWidth = 32
+	IndentWidth = 28
 	// ControlHeight is the height of buttons, inputs and selects.
-	ControlHeight = 36
+	ControlHeight = 32
 	// MarkRadius rounds only a check box glyph.
 	MarkRadius = design.RadiusMark
 	// MicroRadius rounds micro badges, compact tags and placeholders.
@@ -149,11 +149,11 @@ func Group(c *ui.Context, icon *ui.SVG, title, description string, rows func()) 
 	return Section(c, icon, title, description, func() { Panel(c, rows) })
 }
 
-// Panel restores the grouped surface while using the current shared palette
-// and radius. Row padding keeps labels and controls clear of its boundary.
+// Panel renders a single-layer borderless surface elevated from the canvas,
+// with quiet hairline dividers separating rows inside the group.
 func Panel(c *ui.Context, rows func()) ui.Element {
 	p := Colors(c)
-	return ui.Column(c).FillWidth().Background(p.Panel).Border(1, p.Hairline).Radius(PanelRadius).
+	return ui.Column(c).FillWidth().Background(p.Panel).Radius(PanelRadius).
 		Gap(1).Dividers(1, p.Hairline).Children(rows)
 }
 
@@ -246,13 +246,14 @@ func Toggle(c *ui.Context, value *bool, label, help string) ui.Element {
 		if hovered {
 			off = t.Border.Mix(t.Text, 0.25)
 		}
+		knobColor := ui.RGB(255, 255, 255).Mix(t.AccentText, pos)
 		ui.Box(c).Size(t.Space(9), t.Space(5)).Radius(t.Space(2.5)).Shrink(0).Background(off.Mix(t.Accent, pos)).
 			Draw(func(p *ui.Painter, r ui.Rect) {
 				in := t.Space(0.5)
 				d := r.H - 2*in
 				knob := ui.Rect{X: r.X + in + pos*(r.W-r.H), Y: r.Y + in, W: d, H: d}
 				p.Shadow(knob, d/2, 0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.2))
-				p.Fill(knob, ui.RGB(255, 255, 255), d/2)
+				p.Fill(knob, knobColor, d/2)
 			})
 	})
 	return sw

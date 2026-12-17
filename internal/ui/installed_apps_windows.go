@@ -98,7 +98,7 @@ func (w *MainWindow) nativeInstalledApps(c *native.Context, m i18n.Messages) {
 					w.nativeLoadInstalledApps(picker)
 				}
 			})
-			if native.TextInput(c, &picker.query).FillWidth().Label(m.InstalledAppsSearch).Placeholder(m.InstalledAppsSearch).Changed() {
+			if kit.TextInput(c, &picker.query).FillWidth().Label(m.InstalledAppsSearch).Placeholder(m.InstalledAppsSearch).Changed() {
 				picker.list = native.ListState{}
 			}
 			if kit.Segmented(c, &picker.kind, []kit.SelectOption{
@@ -119,14 +119,14 @@ func (w *MainWindow) nativeInstalledApps(c *native.Context, m i18n.Messages) {
 					filtered = append(filtered, app)
 				}
 			}
-			native.Column(c).FillWidth().Grow(1).MinHeight(0).Children(func() {
+			native.Column(c).FillWidth().Grow(1).MinHeight(0).Background(kit.Colors(c).Panel).Radius(kit.PanelRadius).Padding(4).Children(func() {
 				switch {
 				case picker.loading:
-					kit.Help(c, m.InstalledAppsLoading)
+					kit.Help(c, m.InstalledAppsLoading).TextAlign(native.Center).FillWidth().Padding(24, 16)
 				case picker.failed:
-					kit.Help(c, m.InstalledAppsFailed)
+					kit.Help(c, m.InstalledAppsFailed).TextAlign(native.Center).FillWidth().Padding(24, 16)
 				case len(filtered) == 0:
-					kit.Help(c, m.InstalledAppsEmpty)
+					kit.Help(c, m.InstalledAppsEmpty).TextAlign(native.Center).FillWidth().Padding(24, 16)
 				default:
 					native.List(c, &picker.list, len(filtered), func(index int) {
 						app := filtered[index]
@@ -149,13 +149,13 @@ func (w *MainWindow) nativeInstalledApps(c *native.Context, m i18n.Messages) {
 									delete(picker.selected, key)
 								}
 							}
-							kind := m.InstalledAppsDesktop
+							kind, tone := m.InstalledAppsDesktop, kit.ToneNeutral
 							if shellapp.IsPath(app.Path) {
-								kind = m.InstalledAppsStore
+								kind, tone = m.InstalledAppsStore, kit.ToneAccent
 							}
-							kit.Caption(c, kind).Shrink(0)
+							kit.Badge(c, kind, tone)
 						})
-					}).Fill().MinHeight(0).Label(m.InstalledAppsTitle)
+					}).Fill().MinHeight(0).Padding(0, programScrollbarGutter, 0, 0).Label(m.InstalledAppsTitle)
 				}
 			})
 			native.Row(c).FillWidth().Gap(12).AlignItems(native.Center).Children(func() {

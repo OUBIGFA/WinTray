@@ -19,7 +19,7 @@ import (
 // input state; switching tabs commits pending values first.
 func (w *MainWindow) nativeEditor(c *native.Context, m i18n.Messages) []string {
 	var replacement []string
-	native.Scroll(c).Fill().Padding(16, 4, 20, 20).Children(func() {
+	native.Scroll(c).Fill().Padding(16, 20, 20, 20).Children(func() {
 		entry, ok := w.nativeSelected()
 		if !ok {
 			native.Column(c).FillWidth().Padding(24).Children(func() { kit.Help(c, m.ManagedSelectPrompt).TextAlign(native.Center).FillWidth() })
@@ -31,7 +31,7 @@ func (w *MainWindow) nativeEditor(c *native.Context, m i18n.Messages) []string {
 		}
 		native.Column(c).Key(entry.ID).FillWidth().Gap(16).Children(func() {
 			native.Column(c).FillWidth().Gap(4).Children(func() {
-				kit.Heading(c, entry.Name).Role(native.RoleHeading).Level(2).SingleLine().Ellipsis("…").Tooltip(entry.Name).Selectable()
+				kit.Title(c, entry.Name).Role(native.RoleHeading).Level(2).SingleLine().Ellipsis("…").Tooltip(entry.Name).Selectable()
 				native.Row(c).FillWidth().Gap(8).AlignItems(native.Center).Children(func() {
 					button := kit.IconButton(c, icons.FolderOpen, m.ManagedOpenLocation).Tooltip(m.ManagedOpenLocation+"\n"+m.BrowseProgramHint).Size(24, 24).Shrink(0)
 					if button.Clicked() && w.callbacks.OnOpenProgramLocation != nil {
@@ -196,7 +196,7 @@ func (w *MainWindow) nativeProgramActions(c *native.Context, m i18n.Messages, en
 		}
 		// Keep confirmation bound to the selected ID even if the list reorders.
 		id := entry.ID
-		kit.Button(c, m.ManagedColumnDelete, icons.TrashBin, false).Label(m.ManagedColumnDelete + " " + entry.Name).Menu(func(menu *native.Menu) {
+		kit.QuietDangerButton(c, m.ManagedColumnDelete, icons.TrashBin, false).Label(m.ManagedColumnDelete + " " + entry.Name).Menu(func(menu *native.Menu) {
 			menu.Item(fmt.Sprintf(m.RemoveConfirmPrompt, strings.ReplaceAll(entry.Name, "&", "&&"))).Disabled(true)
 			menu.Separator()
 			if menu.Item(m.RemoveConfirmLabel).Chosen() {
@@ -282,9 +282,9 @@ func (w *MainWindow) nativeNumberRow(c *native.Context, label, hint string, valu
 func nativeInputField(c *native.Context, label, hint string, stacked bool, control func(*native.Handle)) native.Element {
 	var field native.Element
 	if stacked {
-		field = native.Column(c).FillWidth().Padding(12, kit.RowPadX).Gap(8)
+		field = native.Column(c).FillWidth().Padding(kit.RowPadY, kit.RowPadX).Gap(8)
 	} else {
-		field = native.Row(c).FillWidth().MinHeight(kit.RowMinHeight).Padding(12, kit.RowPadX).GapX(24).GapY(8).AlignItems(native.Center).Wrap()
+		field = native.Row(c).FillWidth().MinHeight(kit.RowMinHeight).Padding(kit.RowPadY, kit.RowPadX).GapX(24).GapY(8).AlignItems(native.Center).Wrap()
 	}
 	handle := native.Local(field, "field-handle", func() native.Handle { return native.Handle{} })
 	return field.Children(func() {

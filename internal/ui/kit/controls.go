@@ -21,6 +21,38 @@ func PrimaryButton(c *ui.Context, label string, icon *ui.SVG, busy bool) ui.Elem
 	return decorate(c, ui.PrimaryButton(c, ""), label, icon, busy)
 }
 
+// BadgeTone selects the semantic category color for a compact pill badge.
+type BadgeTone int
+
+const (
+	ToneNeutral BadgeTone = iota
+	ToneSuccess
+	ToneWarning
+	ToneDanger
+	ToneAccent
+)
+
+// Badge renders a compact, semantic capsule tag for counts, categories, and
+// status indicators. Colors follow category semantics rather than one uniform gray.
+func Badge(c *ui.Context, text string, tone BadgeTone) ui.Element {
+	t, p := c.Theme(), Colors(c)
+	bg, fg := p.InfoSoft, t.TextMuted
+	switch tone {
+	case ToneSuccess:
+		bg, fg = p.SuccessSoft, t.Success
+	case ToneWarning:
+		bg, fg = p.WarningSoft, t.Warning
+	case ToneDanger:
+		bg, fg = p.DangerSoft, t.Danger
+	case ToneAccent:
+		bg, fg = p.AccentSoft, t.Text
+	}
+	return ui.Row(c).MinHeight(22).Padding(2, 8).Radius(MicroRadius).Background(bg).
+		AlignItems(ui.Center).Shrink(0).Children(func() {
+		ui.Text(c, text).FontSize(CaptionSize(c)).FontWeight(500).TextColor(fg).SingleLine()
+	})
+}
+
 // DangerButton confirms an action that removes or ends something.
 func DangerButton(c *ui.Context, label string, icon *ui.SVG, busy bool) ui.Element {
 	t := c.Theme()
@@ -33,17 +65,32 @@ func DangerButton(c *ui.Context, label string, icon *ui.SVG, busy bool) ui.Eleme
 	}
 	text := ui.Hex("#ffffff")
 	if t.Dark {
-		text = ui.Hex("#1a1a1a")
+		text = ui.Hex("#16161d")
 	}
-	return b.Padding(t.Space(2), t.Space(4)).Gap(t.Space(2)).Radius(t.Radius).Background(fill).TextColor(text)
+	return b.Padding(6, 12).Gap(6).Radius(t.Radius).Background(fill).TextColor(text)
+}
+
+// QuietDangerButton stays visually calm by default and reveals danger styling
+// on hover or press, for secondary destructive triggers like Remove.
+func QuietDangerButton(c *ui.Context, label string, icon *ui.SVG, busy bool) ui.Element {
+	t, p := c.Theme(), Colors(c)
+	b := decorate(c, ui.ButtonBase(c), label, icon, busy).Padding(6, 10).Gap(6).Radius(t.Radius)
+	if b.Pressed() {
+		b.Background(p.DangerLine).TextColor(t.Danger)
+	} else if b.Hovered() {
+		b.Background(p.DangerSoft).TextColor(t.Danger)
+	} else {
+		b.TextColor(t.TextMuted)
+	}
+	return b
 }
 
 // GhostButton has no face until hovered, for secondary actions inside
 // rows and toolbars.
 func GhostButton(c *ui.Context, label string, icon *ui.SVG, busy bool) ui.Element {
 	t := c.Theme()
-	b := decorate(c, ui.ButtonBase(c), label, icon, busy).Padding(t.Space(2), t.Space(3)).
-		Gap(t.Space(2)).Radius(t.Radius)
+	b := decorate(c, ui.ButtonBase(c), label, icon, busy).Padding(6, 10).
+		Gap(6).Radius(t.Radius)
 	if b.Pressed() {
 		b.Background(t.SurfacePressed)
 	} else if b.Hovered() {
@@ -56,7 +103,7 @@ func GhostButton(c *ui.Context, label string, icon *ui.SVG, busy bool) ui.Elemen
 // assistive technology and shows as its tooltip.
 func IconButton(c *ui.Context, icon *ui.SVG, label string) ui.Element {
 	t := c.Theme()
-	b := hint.Attach(c, ui.ButtonBase(c).Size(ControlHeight, ControlHeight).Radius(ControlRadius).Justify(ui.Center).
+	b := hint.Attach(c, ui.ButtonBase(c).Size(ControlHeight, ControlHeight).Radius(ItemRadius).Justify(ui.Center).
 		AlignItems(ui.Center).Label(label), label)
 	if b.Pressed() {
 		b.Background(t.SurfacePressed)

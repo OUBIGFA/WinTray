@@ -26,7 +26,7 @@ func (w *MainWindow) nativeProgramTable(c *native.Context, m i18n.Messages) []st
 		listArea.Background(kit.Colors(c).Selected)
 	}
 	listArea.Children(func() {
-		native.Row(c).FillWidth().Shrink(0).Padding(0, 8+programScrollbarGutter, 8, 8).Gap(8).Children(func() {
+		native.Row(c).FillWidth().Shrink(0).Padding(0, 8+programScrollbarGutter, 6, 8).Gap(8).Children(func() {
 			native.Box(c).Width(32).Shrink(0)
 			kit.Caption(c, m.ManagedColumnName).Grow(1).MinWidth(0).SingleLine()
 			native.Row(c).Gap(controlGap).Shrink(0).Children(func() {
@@ -39,7 +39,9 @@ func (w *MainWindow) nativeProgramTable(c *native.Context, m i18n.Messages) []st
 			})
 		})
 		if len(w.settings.ManagedApps) == 0 {
-			kit.Help(c, m.ManagedListEmpty).TextAlign(native.Center).FillWidth().Padding(48, 16)
+			native.Column(c).FillWidth().Grow(1).Justify(native.Center).AlignItems(native.Center).Padding(32, 16).Children(func() {
+				kit.Help(c, m.ManagedListEmpty).TextAlign(native.Center)
+			})
 			return
 		}
 		theme := c.Theme()
@@ -50,7 +52,7 @@ func (w *MainWindow) nativeProgramTable(c *native.Context, m i18n.Messages) []st
 			c.SetTheme(theme)
 			defer c.SetTheme(&listTheme)
 			app := &w.settings.ManagedApps[index]
-			native.Row(c).FillWidth().Padding(8).Gap(8).AlignItems(native.Center).Children(func() {
+			native.Row(c).FillWidth().Padding(6, 8).Gap(8).AlignItems(native.Center).Children(func() {
 				iconBox := native.Row(c).Size(32, 32).Shrink(0).Label(m.ManagedDragHandle + " " + app.Name).Tooltip(m.ManagedDragHint).Cursor(native.CursorGrab)
 				iconBox.Children(func() {
 					if icon := w.desktop.icons[app.ExePath]; icon != nil {
@@ -100,7 +102,7 @@ func (w *MainWindow) nativeProgramTable(c *native.Context, m i18n.Messages) []st
 func nativeOrderSelect(c *native.Context, value *string, options []string, label string) native.Element {
 	theme := c.Theme()
 	selectBox := native.SelectBase(c, value)
-	trigger := selectBox.Trigger.FillWidth().MinHeight(kit.ControlHeight).Padding(8, 4).Gap(0).Radius(theme.Radius).Border(1, theme.Border).Label(label)
+	trigger := selectBox.Trigger.FillWidth().MinHeight(kit.ControlHeight).Padding(6, 4).Gap(0).Radius(kit.ControlRadius).Border(1, theme.Border).Label(label)
 	surface := theme.Surface
 	if trigger.Pressed() || selectBox.Open() {
 		surface = theme.SurfacePressed
@@ -117,10 +119,11 @@ func nativeOrderSelect(c *native.Context, value *string, options []string, label
 		*visibleOption = ""
 	}
 	selectBox.Popup(func(panel native.Element) {
-		panel.Margin(4, 0, 0, 0).Padding(4).Radius(theme.Radius+2).Background(theme.Background).Border(1, theme.Border)
+		p := kit.Colors(c)
+		panel.Margin(4, 0, 0, 0).Padding(4).Radius(kit.PanelRadius).Background(p.Panel).Border(1, theme.Border)
 		native.Scroll(c).MaxHeight(288).Children(func() {
 			for _, option := range options {
-				item := selectBox.Item(option).Padding(6, 10).Radius(theme.Radius)
+				item := selectBox.Item(option).Padding(6, 10).Radius(kit.ItemRadius)
 				if item.Highlighted() {
 					item.Background(theme.Accent).TextColor(theme.AccentText)
 					if *visibleOption != option {
@@ -128,7 +131,7 @@ func nativeOrderSelect(c *native.Context, value *string, options []string, label
 						*visibleOption = option
 					}
 				} else if option == *value {
-					item.Background(theme.Surface)
+					item.Background(p.Selected)
 				}
 				item.Children(func() { native.Text(c, option).FillWidth().SingleLine().TextAlign(native.Center) })
 			}

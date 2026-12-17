@@ -28,8 +28,8 @@ func Select(c *ui.Context, selected *string, options []SelectOption) (changed bo
 			current = option
 		}
 	}
-	b := sel.Trigger.MinHeight(ControlHeight).Padding(8, 12).Gap(8).Radius(t.Radius).Background(t.Surface).
-		Border(1, t.Border).Justify(ui.SpaceBetween).AlignItems(ui.Center).MinWidth(160)
+	b := sel.Trigger.MinHeight(ControlHeight).Padding(6, 12).Gap(8).Radius(t.Radius).Background(t.Surface).
+		Border(1, t.Border).Justify(ui.SpaceBetween).AlignItems(ui.Center)
 	if b.Hovered() {
 		b.Background(t.SurfaceHover)
 	}
@@ -44,9 +44,9 @@ func Select(c *ui.Context, selected *string, options []SelectOption) (changed bo
 	})
 	sel.Popup(func(panel ui.Element) {
 		panel.Margin(4, 0, 0, 0).Padding(4).Radius(ControlRadius).Background(p.Panel).Border(1, t.Border).
-			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 2*shadowAlpha(t))).MinWidth(180)
+			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 2*shadowAlpha(t)))
 		for _, option := range options {
-			item := sel.Item(option.Value).Padding(8, 12).Gap(8).Radius(ItemRadius).AlignItems(ui.Center)
+			item := sel.Item(option.Value).Padding(6, 10).Gap(8).Radius(ItemRadius).AlignItems(ui.Center)
 			chosen := option.Value == *selected
 			if item.Highlighted() {
 				item.Background(t.SurfaceHover)
@@ -78,10 +78,10 @@ func Segmented(c *ui.Context, selected *string, options []SelectOption, label st
 	}
 	before := index
 	seg := ui.SegmentedBase(c, &index, len(options))
-	seg.Track.Padding(4).Gap(4).Radius(ControlRadius).Background(t.Surface).Border(1, p.Hairline).Label(label).Wrap().
+	seg.Track.Padding(3).Gap(2).Radius(ControlRadius).Background(t.Surface).Label(label).Wrap().
 		Children(func() {
 			for i, option := range options {
-				item := seg.Segment(i).Padding(4, 12).MinHeight(28).Gap(8).Radius(ItemRadius).AlignItems(ui.Center).Label(option.Label)
+				item := seg.Segment(i).Padding(4, 10).MinHeight(26).Gap(6).Radius(ItemRadius).AlignItems(ui.Center).Label(option.Label)
 				if i == index {
 					item.Background(p.Panel)
 					if t.Dark {
@@ -92,11 +92,11 @@ func Segmented(c *ui.Context, selected *string, options []SelectOption, label st
 				}
 				item.Children(func() {
 					if option.Icon != nil {
-						ui.Icon(c, option.Icon).FontSize(15).Shrink(0)
+						ui.Icon(c, option.Icon).FontSize(16).Shrink(0)
 					}
 					text := ui.Text(c, option.Label).SingleLine()
 					if i == index {
-						text.FontWeight(500)
+						text.FontWeight(600)
 					} else {
 						text.TextColor(t.TextMuted)
 					}

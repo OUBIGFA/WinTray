@@ -70,7 +70,7 @@ func (w *MainWindow) nativeView(c *native.Context) {
 	native.Column(c).Fill().Children(func() {
 		w.nativeHeader(c, m)
 		dropped, replacement = w.nativePrograms(c, m)
-		native.Divider(c)
+		native.Box(c).FillWidth().Height(1).Background(kit.Colors(c).Hairline)
 		w.nativeFooter(c, m)
 	})
 	w.nativeInstalledApps(c, m)
@@ -95,12 +95,21 @@ func (w *MainWindow) nativeView(c *native.Context) {
 }
 
 func (w *MainWindow) nativeHeader(c *native.Context, m i18n.Messages) {
-	native.Row(c).Padding(12, 24).Gap(16).Children(func() {
+	native.Row(c).Padding(12, 24).Gap(12).AlignItems(native.Center).Children(func() {
 		kit.Title(c, m.ManagedListTitle)
-		kit.Caption(c, fmt.Sprintf(m.ManagedProgramCount, len(w.settings.ManagedApps)))
+		kit.Badge(c, fmt.Sprintf(m.ManagedProgramCount, len(w.settings.ManagedApps)), kit.ToneNeutral)
 		native.Spacer(c)
 		native.Toolbar(c, func() {
-			if native.Button(c, "").Padding(8).Label(m.LanguageLabel).Tooltip(m.SwitchLanguageHint).Children(func() {
+			t := c.Theme()
+			button := native.ButtonBase(c).Size(kit.ControlHeight, kit.ControlHeight).Radius(kit.ItemRadius).
+				Justify(native.Center).AlignItems(native.Center).TextColor(t.Text).
+				Label(m.LanguageLabel).Tooltip(m.SwitchLanguageHint)
+			if button.Pressed() {
+				button.Background(t.SurfacePressed)
+			} else if button.Hovered() {
+				button.Background(t.SurfaceHover)
+			}
+			if button.Children(func() {
 				native.Icon(c, icons.Translate).Size(20, 20)
 			}).Clicked() {
 				w.nativeSwitchLanguage()
@@ -150,11 +159,15 @@ func (w *MainWindow) nativePrograms(c *native.Context, m i18n.Messages) ([]strin
 				w.nativeOpenInstalledApps()
 			}
 			if !w.settings.RunAtLogon {
-				kit.Help(c, m.LogonOffNotice).Grow(1)
-				if kit.Button(c, m.LogonOffEnable, nil, false).Label(m.LogonOffEnable).Clicked() {
-					w.settings.RunAtLogon = true
-					w.save()
-				}
+				p, t := kit.Colors(c), c.Theme()
+				native.Row(c).Grow(1).Padding(6, 12).Gap(12).Radius(kit.ControlRadius).
+					Background(p.WarningSoft).AlignItems(native.Center).Children(func() {
+					kit.Help(c, m.LogonOffNotice).TextColor(t.Warning).Grow(1).Shrink(1).MinWidth(0)
+					if kit.Button(c, m.LogonOffEnable, nil, false).Label(m.LogonOffEnable).Shrink(0).Clicked() {
+						w.settings.RunAtLogon = true
+						w.save()
+					}
+				})
 			}
 		})
 		area := native.Column(c).Grow(1).MinHeight(0).BorderWidth(1, 0, 0, 0).BorderColor(kit.Colors(c).Hairline)
@@ -248,21 +261,21 @@ func (w *MainWindow) nativeNumber(c *native.Context, value *int, low, high int, 
 }
 
 func (w *MainWindow) nativeFooter(c *native.Context, m i18n.Messages) {
-	native.Row(c).Gap(12).Padding(10, 24).Children(func() {
-		native.Text(c, fmt.Sprintf(m.VersionLabel, version.Number)).TextColor(c.Theme().TextMuted)
+	native.Row(c).Gap(12).Padding(10, 24).AlignItems(native.Center).Children(func() {
+		kit.Caption(c, fmt.Sprintf(m.VersionLabel, version.Number))
 		native.Toolbar(c, func() {
-			if native.Button(c, m.GitHubLink).Clicked() && w.callbacks.OnOpenRepository != nil {
+			if kit.GhostButton(c, m.GitHubLink, nil, false).Label(m.GitHubLink).Clicked() && w.callbacks.OnOpenRepository != nil {
 				w.callbacks.OnOpenRepository()
 			}
 			label := m.CheckUpdate
 			if w.checkingUpdate {
 				label = m.CheckUpdateBusy
 			}
-			if native.Button(c, label).Disabled(w.checkingUpdate).Clicked() && w.callbacks.OnCheckUpdate != nil {
+			if kit.GhostButton(c, label, nil, w.checkingUpdate).Label(label).Clicked() && w.callbacks.OnCheckUpdate != nil {
 				w.checkingUpdate = true
 				w.callbacks.OnCheckUpdate()
 			}
-		}).Padding(0)
+		}).Padding(0).Gap(4)
 		native.Spacer(c)
 		if nativeAction(c, m.RunSilently, icons.Minimize).Clicked() && w.callbacks.OnRunSilently != nil {
 			w.commitNativeEdits()

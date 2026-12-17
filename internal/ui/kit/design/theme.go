@@ -10,11 +10,11 @@ const (
 	// RadiusMark rounds only a check box glyph: at 16 DIPs a larger radius
 	// would turn it into a radio dot.
 	RadiusMark float32 = 4
-	RadiusXS   float32 = 8   // micro badges, compact tags, placeholders
-	RadiusSM   float32 = 8   // items inside panels/popovers, segmented tabs, compact icon buttons
-	RadiusMD   float32 = 12  // standard controls: buttons, inputs, selects, nav items, tabs
-	RadiusLG   float32 = 16  // panels, disclosures, popovers, notices, result regions
-	RadiusXL   float32 = 24  // dialogs and other large modal panels
+	RadiusXS   float32 = 6   // micro badges, compact tags, placeholders
+	RadiusSM   float32 = 6   // items inside panels/popovers, segmented tabs, compact icon buttons
+	RadiusMD   float32 = 8   // standard controls: buttons, inputs, selects, nav items, tabs
+	RadiusLG   float32 = 12  // panels, disclosures, popovers, notices, result regions
+	RadiusXL   float32 = 16  // dialogs and other large modal panels
 	RadiusFull float32 = 999 // pills, circular buttons, switch tracks, radio dots
 )
 
@@ -28,9 +28,9 @@ type Palette struct {
 	Selected ui.Color
 	// Hairline separates rows within a group and regions of the shell.
 	Hairline ui.Color
-	// DangerSoft and DangerLine tint an error notice; InfoSoft tints a
-	// neutral one.
-	DangerSoft, DangerLine, InfoSoft ui.Color
+	// DangerSoft and DangerLine tint an error notice; InfoSoft and AccentSoft
+	// tint neutral and accent badges.
+	DangerSoft, DangerLine, InfoSoft, AccentSoft ui.Color
 	// SuccessSoft and WarningSoft tint status badges.
 	SuccessSoft, WarningSoft ui.Color
 	// Skeleton fills placeholders while content loads.
@@ -39,26 +39,26 @@ type Palette struct {
 
 var (
 	lightTheme = ui.Theme{
-		// Keep WinTray's original canvas behind the reused WinOne controls.
-		Background:     ui.Hex("#fcfcfc"),
-		Surface:        ui.Hex("#ececee"),
-		SurfaceHover:   ui.Hex("#e8e8eb"),
-		SurfacePressed: ui.Hex("#dcdce0"),
-		Border:         ui.Hex("#c6c6cb"),
-		Text:           ui.Hex("#181818"),
-		TextMuted:      ui.Hex("#666666"),
+		// Quiet neutral canvas with a subtle step up to white grouped panels.
+		Background:     ui.Hex("#f7f7f8"),
+		Surface:        ui.Hex("#efeff1"),
+		SurfaceHover:   ui.Hex("#e6e6ea"),
+		SurfacePressed: ui.Hex("#dcdce1"),
+		Border:         ui.Hex("#d4d4d9"),
+		Text:           ui.Hex("#171717"),
+		TextMuted:      ui.Hex("#5c5c62"),
 		Accent:         ui.Hex("#181818"),
-		AccentHover:    ui.Hex("#333333"),
-		AccentPressed:  ui.Hex("#000000"),
+		AccentHover:    ui.Hex("#2e2e32"),
+		AccentPressed:  ui.Hex("#0a0a0c"),
 		AccentText:     ui.Hex("#ffffff"),
-		Danger:         ui.Hex("#c42b1c"),
-		Warning:        ui.Hex("#9d5d00"),
-		Success:        ui.Hex("#0f7b0f"),
-		Selection:      ui.RGBA(24, 24, 24, 0.16),
-		Focus:          ui.RGBA(24, 24, 24, 0.6),
-		Inverse:        ui.Hex("#181818"),
+		Danger:         ui.Hex("#dc2626"),
+		Warning:        ui.Hex("#b45309"),
+		Success:        ui.Hex("#16a34a"),
+		Selection:      ui.RGBA(23, 23, 23, 0.14),
+		Focus:          ui.RGBA(23, 23, 23, 0.55),
+		Inverse:        ui.Hex("#171717"),
 		InverseText:    ui.Hex("#fafafa"),
-		Scrollbar:      ui.RGBA(0, 0, 0, 0.3),
+		Scrollbar:      ui.RGBA(0, 0, 0, 0.26),
 		Radius:         RadiusMD,
 		Spacing:        4,
 		FontSize:       14,
@@ -66,53 +66,55 @@ var (
 	}
 	lightPalette = Palette{
 		Panel:       ui.Hex("#ffffff"),
-		Sidebar:     ui.Hex("#ececee"),
-		Selected:    ui.Hex("#e4e4e7"),
-		Hairline:    ui.RGBA(0, 0, 0, 0.13),
-		DangerSoft:  ui.RGBA(196, 43, 28, 0.07),
-		DangerLine:  ui.RGBA(196, 43, 28, 0.32),
-		InfoSoft:    ui.Hex("#ececee"),
-		SuccessSoft: ui.RGBA(15, 123, 15, 0.1),
-		WarningSoft: ui.RGBA(157, 93, 0, 0.1),
-		Skeleton:    ui.Hex("#e8e8eb"),
+		Sidebar:     ui.Hex("#efeff1"),
+		Selected:    ui.Hex("#e8e8ec"),
+		Hairline:    ui.RGBA(23, 23, 23, 0.08),
+		DangerSoft:  ui.RGBA(220, 38, 38, 0.08),
+		DangerLine:  ui.RGBA(220, 38, 38, 0.28),
+		InfoSoft:    ui.Hex("#ededf0"),
+		AccentSoft:  ui.RGBA(24, 24, 24, 0.08),
+		SuccessSoft: ui.RGBA(22, 163, 74, 0.10),
+		WarningSoft: ui.RGBA(180, 83, 9, 0.10),
+		Skeleton:    ui.Hex("#e8e8ec"),
 	}
 	darkTheme = ui.Theme{
 		Dark:           true,
-		Background:     ui.Hex("#191919"),
-		Surface:        ui.Hex("#242424"),
-		SurfaceHover:   ui.Hex("#2e2e2e"),
-		SurfacePressed: ui.Hex("#383838"),
-		Border:         ui.Hex("#4a4a4a"),
-		Text:           ui.Hex("#ececec"),
-		TextMuted:      ui.Hex("#a0a0a0"),
-		Accent:         ui.Hex("#ececec"),
+		Background:     ui.Hex("#16161d"),
+		Surface:        ui.Hex("#252530"),
+		SurfaceHover:   ui.Hex("#2e2e3b"),
+		SurfacePressed: ui.Hex("#383847"),
+		Border:         ui.Hex("#343442"),
+		Text:           ui.Hex("#ededed"),
+		TextMuted:      ui.Hex("#9d9da8"),
+		Accent:         ui.Hex("#ededed"),
 		AccentHover:    ui.Hex("#ffffff"),
-		AccentPressed:  ui.Hex("#cccccc"),
-		AccentText:     ui.Hex("#161616"),
-		Danger:         ui.Hex("#ff99a4"),
-		Warning:        ui.Hex("#fce100"),
-		Success:        ui.Hex("#6ccb5f"),
-		Selection:      ui.RGBA(233, 233, 233, 0.22),
-		Focus:          ui.RGBA(233, 233, 233, 0.65),
-		Inverse:        ui.Hex("#ececec"),
-		InverseText:    ui.Hex("#161616"),
-		Scrollbar:      ui.RGBA(255, 255, 255, 0.3),
+		AccentPressed:  ui.Hex("#d4d4dc"),
+		AccentText:     ui.Hex("#16161d"),
+		Danger:         ui.Hex("#e5484d"),
+		Warning:        ui.Hex("#f5b841"),
+		Success:        ui.Hex("#4cc38a"),
+		Selection:      ui.RGBA(237, 237, 237, 0.20),
+		Focus:          ui.RGBA(237, 237, 237, 0.60),
+		Inverse:        ui.Hex("#ededed"),
+		InverseText:    ui.Hex("#16161d"),
+		Scrollbar:      ui.RGBA(255, 255, 255, 0.26),
 		Radius:         RadiusMD,
 		Spacing:        4,
 		FontSize:       14,
 		Font:           SystemFont,
 	}
 	darkPalette = Palette{
-		Panel:       ui.Hex("#1f1f1f"),
-		Sidebar:     ui.Hex("#121212"),
-		Selected:    ui.Hex("#303030"),
-		Hairline:    ui.RGBA(255, 255, 255, 0.12),
-		DangerSoft:  ui.RGBA(255, 153, 164, 0.08),
-		DangerLine:  ui.RGBA(255, 153, 164, 0.35),
-		InfoSoft:    ui.Hex("#262626"),
-		SuccessSoft: ui.RGBA(108, 203, 95, 0.12),
-		WarningSoft: ui.RGBA(252, 225, 0, 0.1),
-		Skeleton:    ui.Hex("#2b2b2b"),
+		Panel:       ui.Hex("#1e1e27"),
+		Sidebar:     ui.Hex("#111117"),
+		Selected:    ui.Hex("#2b2b38"),
+		Hairline:    ui.RGBA(237, 237, 237, 0.08),
+		DangerSoft:  ui.RGBA(229, 72, 77, 0.12),
+		DangerLine:  ui.RGBA(229, 72, 77, 0.35),
+		InfoSoft:    ui.Hex("#252530"),
+		AccentSoft:  ui.RGBA(237, 237, 237, 0.12),
+		SuccessSoft: ui.RGBA(76, 195, 138, 0.14),
+		WarningSoft: ui.RGBA(245, 184, 65, 0.14),
+		Skeleton:    ui.Hex("#292935"),
 	}
 )
 
