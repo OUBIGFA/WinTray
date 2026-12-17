@@ -12,7 +12,7 @@
 
 WinTray 在登录 Windows 后启动程序、收起窗口或运行后台脚本。本文中的“开机启动”均指登录 Windows 后启动。
 
-以下图片来自 v3.6.0。v3.7.1 已移除“开机启动此程序”和独立“更换”列，新增“已安装应用”。当前分支还包含未发布的界面调整。下载版功能以 [正式发布记录](https://github.com/OUBIGFA/WinTray/releases/latest) 为准。
+以下图片来自 v3.6.0。v3.7.1 已移除“开机启动此程序”和独立“更换”列，新增“已安装应用”。v3.8.0 更新了程序管理界面、图标和配色。下载版功能以 [正式发布记录](https://github.com/OUBIGFA/WinTray/releases/latest) 为准。
 
 ![WinTray v3.6.0 程序管理界面](image/01.png)
 

@@ -12,7 +12,7 @@ English | [简体中文](README.md)
 
 WinTray starts programs, closes their windows, or runs background scripts when you sign in to Windows. In this guide, startup means startup after Windows sign-in.
 
-These screenshots show v3.6.0. Version v3.7.1 removed **Start this program at sign-in** and the separate **Change** column, and added **Installed apps**. The current branch also contains unreleased interface changes. Check the [release notes](https://github.com/OUBIGFA/WinTray/releases/latest) for features in the download.
+These screenshots show v3.6.0. Version v3.7.1 removed **Start this program at sign-in** and the separate **Change** column, and added **Installed apps**. Version v3.8.0 updated the program management interface, icons, and colors. Check the [release notes](https://github.com/OUBIGFA/WinTray/releases/latest) for features in the download.
 
 ![WinTray v3.6.0 program management](image/01.png)
 
