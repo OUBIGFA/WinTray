@@ -11,13 +11,17 @@ import (
 // neither receive dismissal requests nor count as an application's own window.
 func TestSystemInputIndicatorsAreNotManagedWindows(t *testing.T) {
 	const path = `C:\WinTray-test-only\app.exe`
-	for _, class := range []string{"UAC Input Indicator", "UAC_InputIndicatorOverlayWnd"} {
+	for _, class := range []string{"UAC Input Indicator", "UAC_InputIndicatorOverlayWnd", "IME", "MSCTFIME UI"} {
 		t.Run(class, func(t *testing.T) {
-			enum := &testEnumerator{windows: []ManagedWindowInfo{{Handle: 0x101, ProcessID: 1234, ProcessPath: path, ClassName: class, IsVisible: true}}}
+			sysWin := ManagedWindowInfo{Handle: 0x101, ProcessID: 1234, ProcessPath: path, Title: "Default IME", ClassName: class, IsVisible: true}
+			enum := &testEnumerator{windows: []ManagedWindowInfo{sysWin}}
 			manager := &testManager{}
 			svc := NewService(enum, manager, &testLogger{})
 			if svc.hasExistingManagedWindow(path, "app") {
 				t.Error("system input indicator counted as an application window")
+			}
+			if got := selectProgramWindow([]ManagedWindowInfo{sysWin}, map[uint32]bool{1234: true}); got.Handle != 0 {
+				t.Fatalf("selectProgramWindow selected system auxiliary window %q: %+v", class, got)
 			}
 			// An ordinary untitled window remains manageable; title or owner
 			// heuristics would incorrectly discard legitimate program windows.

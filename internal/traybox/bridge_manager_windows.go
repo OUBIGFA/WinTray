@@ -62,7 +62,7 @@ func newBridgeManager(selfPath string, l *listener) (*bridgeManager, error) {
 
 func (m *bridgeManager) run() {
 	defer close(m.done)
-	ticker := time.NewTicker(time.Second)
+	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	for {
 		refresh := false

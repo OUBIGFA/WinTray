@@ -61,6 +61,39 @@ func enumerateTopLevelWindows(includeHidden bool) []ManagedWindowInfo {
 	return result
 }
 
+// enumerateWindowsForPIDs filters handles by owning process ID before sending
+// cross-process window-text queries or opening unrelated process handles.
+func enumerateWindowsForPIDs(pids map[uint32]bool, includeHidden bool) []ManagedWindowInfo {
+	if len(pids) == 0 {
+		return nil
+	}
+	handles := enumerateTopLevelHandles()
+	var result []ManagedWindowInfo
+	foreground, _, _ := procGetForegroundWindow.Call()
+	processes := make(map[uint32][3]string, len(pids))
+	var classPrefix [32]uint16
+	for _, hwnd := range handles {
+		if !includeHidden && !isWindowVisible(hwnd) {
+			continue
+		}
+		var pid uint32
+		_, _, _ = procGetWindowThreadProcess.Call(hwnd, uintptr(unsafe.Pointer(&pid)))
+		if !pids[pid] {
+			classPrefix[0] = 0
+			n, _, _ := procGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&classPrefix[0])), uintptr(len(classPrefix)))
+			if n != uintptr(len("ApplicationFrameWindow")) || classPrefix[0] != 'A' {
+				continue
+			}
+			pid = shellapp.WindowProcessID(hwnd)
+			if !pids[pid] {
+				continue
+			}
+		}
+		result = append(result, windowInfoForPID(hwnd, pid, foreground, processes))
+	}
+	return result
+}
+
 // Only the callback's handle collection needs serialization. GetWindowText*
 // sends messages to our own window threads; holding this lock while reading
 // titles would deadlock a UI thread that checks running state during rendering.
@@ -80,6 +113,10 @@ func enumWindowsProc(hwnd uintptr, _ uintptr) uintptr {
 // windowInfo also describes hidden UI while a startup shield is active.
 // The ordinary desktop enumerator above deliberately remains visible-only.
 func windowInfo(hwnd, foreground uintptr, processes map[uint32][3]string) ManagedWindowInfo {
+	return windowInfoForPID(hwnd, shellapp.WindowProcessID(hwnd), foreground, processes)
+}
+
+func windowInfoForPID(hwnd uintptr, pid uint32, foreground uintptr, processes map[uint32][3]string) ManagedWindowInfo {
 	titleLen, _, _ := procGetWindowTextLengthW.Call(hwnd)
 	titleBuf := make([]uint16, titleLen+1)
 	_, _, _ = procGetWindowTextW.Call(hwnd, uintptr(unsafe.Pointer(&titleBuf[0])), uintptr(len(titleBuf)))
@@ -92,14 +129,9 @@ func windowInfo(hwnd, foreground uintptr, processes map[uint32][3]string) Manage
 	isTool := (exStyle & wsExToolWindow) != 0
 	isMin, _, _ := procIsIconic.Call(hwnd)
 
-	pid := shellapp.WindowProcessID(hwnd)
 	info, ok := processes[pid]
 	if !ok {
-		info = [3]string{}
-		if pid != 0 {
-			info[0], info[1] = processInfo(pid)
-			info[2] = shellapp.ID(shellapp.ProcessPath(pid))
-		}
+		info = processWindowIdentity(pid)
 		if processes != nil {
 			processes[pid] = info
 		}
@@ -121,27 +153,34 @@ func windowInfo(hwnd, foreground uintptr, processes map[uint32][3]string) Manage
 	}
 }
 
-func processInfo(pid uint32) (string, string) {
+func processWindowIdentity(pid uint32) [3]string {
+	var out [3]string
 	if pid == 0 {
-		return "", ""
+		return out
 	}
 	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
 	if err != nil {
-		return "", ""
+		return out
 	}
 	defer windows.CloseHandle(h)
 
-	buf := make([]uint16, windows.MAX_PATH)
+	buf := make([]uint16, windows.MAX_LONG_PATH)
 	sz := uint32(len(buf))
-	err = windows.QueryFullProcessImageName(h, 0, &buf[0], &sz)
-	if err != nil {
-		return "", ""
+	if windows.QueryFullProcessImageName(h, 0, &buf[0], &sz) == nil {
+		path := windows.UTF16ToString(buf[:sz])
+		name := filepath.Base(path)
+		if ext := filepath.Ext(name); ext != "" {
+			name = name[:len(name)-len(ext)]
+		}
+		out[0], out[1] = name, path
 	}
-	path := windows.UTF16ToString(buf[:sz])
-	name := filepath.Base(path)
-	ext := filepath.Ext(name)
-	if ext != "" {
-		name = name[:len(name)-len(ext)]
+	if appID := shellapp.ProcessID(h); appID != "" {
+		out[2] = shellapp.ID(shellapp.PathPrefix + appID)
 	}
-	return name, path
+	return out
+}
+
+func processInfo(pid uint32) (string, string) {
+	info := processWindowIdentity(pid)
+	return info[0], info[1]
 }

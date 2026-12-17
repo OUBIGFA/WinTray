@@ -172,20 +172,15 @@ func isConsoleHostWindow(window ManagedWindowInfo) bool {
 
 func isUnmanageableWindow(window ManagedWindowInfo) bool {
 	className := strings.ToLower(strings.TrimSpace(window.ClassName))
-
-	if className == "pseudoconsolewindow" {
+	switch className {
+	case "pseudoconsolewindow",
+		"tao thread event target",
+		"ime",
+		"msctfime ui",
+		"uac input indicator",
+		"uac_inputindicatoroverlaywnd":
 		return true
+	default:
+		return false
 	}
-
-	if className == "tao thread event target" {
-		return true
-	}
-
-	// Windows creates input indicators in application processes. Their PID
-	// matches the app, but they are system UI and cannot close into its tray.
-	if className == "uac input indicator" || className == "uac_inputindicatoroverlaywnd" {
-		return true
-	}
-
-	return false
 }

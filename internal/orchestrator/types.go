@@ -85,7 +85,14 @@ type Service struct {
 	loginMain             func(context.Context, string, HiddenWindow) (bool, error)
 	// Process termination is best effort; the run-limit worker must separately
 	// observe survivors before allowing the session to exit.
-	terminateProcesses func([]uint32) int
+	terminateProcesses   func([]uint32) int
+	hasCollectedTrayIcon func(string) bool
+}
+
+// SetCollectedTrayIconCheck connects the collector's live native registrations so
+// already-collected tray-only startups are recognized even while hidden from Explorer.
+func (s *Service) SetCollectedTrayIconCheck(check func(string) bool) {
+	s.hasCollectedTrayIcon = check
 }
 
 func NewService(enumerator WindowEnumerator, manager WindowManager, logger Logger) *Service {

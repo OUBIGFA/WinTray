@@ -60,12 +60,17 @@ func (l *listener) observeNative(data []byte) uintptr {
 		switch d.Message {
 		case nimDelete:
 			delete(l.icons, id)
+			l.recoveryDirty = true
 		case nimAdd, nimModify:
+			prevHidden := t.hidden
 			if d.Message == nimAdd {
 				t.hidden = false
 			}
 			if d.Flags&nifState != 0 && d.StateMask&nisHidden != 0 {
 				t.hidden = d.State&nisHidden != 0
+			}
+			if t.hidden != prevHidden {
+				l.recoveryDirty = true
 			}
 		case nimSetVersion:
 			t.version = d.Version

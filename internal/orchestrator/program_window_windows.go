@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"wintray/internal/config"
@@ -19,12 +20,28 @@ import (
 // Window-action errors distinguish an absent process/window from a foreground
 // refusal, where the original window is already visible and usable.
 var (
-	ErrProgramNotRunning    = errors.New("program is not running")
-	ErrProgramStopFailed    = errors.New("program did not stop")
-	ErrProgramNoWindow      = errors.New("program has no native window")
-	ErrWindowActivation     = errors.New("window shown but Windows refused foreground activation")
-	procSetForegroundWindow = user32.NewProc("SetForegroundWindow")
+	ErrProgramNotRunning       = errors.New("program is not running")
+	ErrProgramStopFailed       = errors.New("program did not stop")
+	ErrProgramNoWindow         = errors.New("program has no native window")
+	ErrWindowActivation        = errors.New("window shown but Windows refused foreground activation")
+	procSetForegroundWindow    = user32.NewProc("SetForegroundWindow")
+	procFindWindowEx           = user32.NewProc("FindWindowExW")
+	shell32                    = windows.NewLazySystemDLL("shell32.dll")
+	procShellNotifyIconGetRect = shell32.NewProc("Shell_NotifyIconGetRect")
 )
+
+const hwndMessageParent = ^uintptr(2)
+
+type notifyIconRectIdentifier struct {
+	CbSize   uint32
+	HWnd     uintptr
+	UID      uint32
+	GUIDItem windows.GUID
+}
+
+type nativeRect struct {
+	Left, Top, Right, Bottom int32
+}
 
 // IsVisible is a cheap, live check for the action label. A cached handle never
 // authorizes an action: SetProgramWindowVisible resolves the process anew.
@@ -43,6 +60,100 @@ func (w HiddenWindow) valid() bool {
 	return shellapp.WindowProcessID(w.Handle) == w.ProcessID
 }
 
+// A running native tray application may already have hidden its UI or started
+// silently into its tray receiver. Distinguish that observable state from a
+// process whose first window has not appeared; never let a hidden window or
+// tray icon conceal a visible window that refused to close.
+func (s *Service) hasQuietProgramState(expectedPath, expectedName string) bool {
+	pids := runningProgramPIDs(expectedPath, expectedName)
+	if len(pids) == 0 {
+		return false
+	}
+	allowed := make(map[uint32]bool, len(pids))
+	for _, pid := range pids {
+		allowed[pid] = true
+	}
+	windows := enumerateWindowsForPIDs(allowed, true)
+	hidden := false
+	for _, window := range windows {
+		if window.Handle == 0 || isUnmanageableWindow(window) {
+			continue
+		}
+		if !window.IsToolWindow && window.IsVisible {
+			return false
+		}
+		if !window.IsToolWindow && window.Title != "" {
+			hidden = true
+		}
+	}
+	if hidden {
+		return true
+	}
+	if s.hasCollectedTrayIcon != nil && s.hasCollectedTrayIcon(expectedPath) {
+		return true
+	}
+	return hasNativeTrayPresence(allowed, windows)
+}
+
+func isDedicatedTrayHostClass(className string) bool {
+	switch strings.ToLower(strings.TrimSpace(className)) {
+	case "tray_icon_app", "systrayclass", "fyne_systray", "qsystemtrayicon_qwindowicon":
+		return true
+	default:
+		return false
+	}
+}
+
+func windowOwnsTrayIcon(hwnd uintptr) bool {
+	if hwnd == 0 {
+		return false
+	}
+	for uid := uint32(0); uid < 16; uid++ {
+		id := notifyIconRectIdentifier{HWnd: hwnd, UID: uid}
+		id.CbSize = uint32(unsafe.Sizeof(id))
+		var rect nativeRect
+		hr, _, _ := procShellNotifyIconGetRect.Call(uintptr(unsafe.Pointer(&id)), uintptr(unsafe.Pointer(&rect)))
+		if hr == 0 && rect.Right > rect.Left {
+			return true
+		}
+	}
+	return false
+}
+
+func hasNativeTrayPresence(pids map[uint32]bool, topWindows []ManagedWindowInfo) bool {
+	seen := make(map[uintptr]bool, len(topWindows))
+	for _, window := range topWindows {
+		if window.Handle == 0 {
+			continue
+		}
+		seen[window.Handle] = true
+		if isDedicatedTrayHostClass(window.ClassName) || windowOwnsTrayIcon(window.Handle) {
+			return true
+		}
+	}
+	var classBuf [256]uint16
+	var after uintptr
+	for {
+		hwnd, _, _ := procFindWindowEx.Call(hwndMessageParent, after, 0, 0)
+		if hwnd == 0 {
+			return false
+		}
+		after = hwnd
+		if seen[hwnd] {
+			continue
+		}
+		pid := shellapp.WindowProcessID(hwnd)
+		if !pids[pid] {
+			continue
+		}
+		classBuf[0] = 0
+		_, _, _ = procGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&classBuf[0])), uintptr(len(classBuf)))
+		if isDedicatedTrayHostClass(windows.UTF16ToString(classBuf[:])) || windowOwnsTrayIcon(hwnd) {
+			return true
+		}
+	}
+}
+
 // IsProgramRunning performs a live identity check for the UI action label.
 // Process identity takes precedence over window visibility because collected
 // and background programs can be running without a visible window.
@@ -52,7 +163,13 @@ func (s *Service) IsProgramRunning(entry config.ManagedAppEntry) bool {
 	if expectedName == "" {
 		return false
 	}
-	return hasRunningProcessByIdentity(expectedPath, expectedName) || s.hasExistingManagedWindow(expectedPath, expectedName)
+	if hasRunningProcessByIdentity(expectedPath, expectedName) {
+		return true
+	}
+	if _, isWin32 := s.enumerator.(*Win32WindowEnumerator); isWin32 && expectedPath != "" && !shellapp.IsPath(expectedPath) && scriptInterpreter(expectedPath) == "" {
+		return false
+	}
+	return s.hasExistingManagedWindow(expectedPath, expectedName)
 }
 
 // StopNow explicitly exits the program, unlike startup window dismissal.
@@ -77,8 +194,14 @@ func (s *Service) StopNow(ctx context.Context, entry config.ManagedAppEntry) err
 	for _, pid := range pids {
 		pidSet[pid] = true
 	}
+	var candidates []ManagedWindowInfo
+	if _, isWin32 := s.enumerator.(*Win32WindowEnumerator); isWin32 {
+		candidates = enumerateWindowsForPIDs(pidSet, false)
+	} else {
+		candidates = s.enumerator.EnumerateTopLevelWindows()
+	}
 	closed := make(map[uintptr]bool)
-	for _, window := range s.enumerator.EnumerateTopLevelWindows() {
+	for _, window := range candidates {
 		if !pidSet[window.ProcessID] || window.Handle == 0 || window.IsToolWindow || isUnmanageableWindow(window) {
 			continue
 		}
@@ -141,7 +264,7 @@ func (s *Service) SetProgramWindowVisible(ctx context.Context, entry config.Mana
 	if len(pids) == 0 {
 		return HiddenWindow{}, ErrProgramNotRunning
 	}
-	window := selectProgramWindow(enumerateTopLevelWindows(true), pids)
+	window := selectProgramWindow(enumerateWindowsForPIDs(pids, true), pids)
 	if window.Handle == 0 {
 		return HiddenWindow{}, ErrProgramNoWindow
 	}

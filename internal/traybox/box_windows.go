@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // Box collects the tray icons of the programs selected in WinTray's list.
@@ -20,6 +21,7 @@ type Box struct {
 	listener *listener
 	bridge   *bridgeManager
 	config   listenerConfig
+	active   atomic.Pointer[listener]
 
 	errorMu sync.Mutex
 	onError func(error)
@@ -84,6 +86,16 @@ func (b *Box) reportError(err error) {
 
 func (b *Box) HasSelection() bool { return len(b.paths) != 0 }
 
+// HasCollectedIcon reports whether a live native tray icon has been observed
+// for exePath. Safe from any goroutine.
+func (b *Box) HasCollectedIcon(exePath string) bool {
+	l := b.active.Load()
+	if l == nil {
+		return false
+	}
+	return l.hasCollectedIcon(canonicalIconPath(exePath))
+}
+
 // RegisterHostedIcon associates a NotifyIcon owner with the program it hosts.
 // Call before creating the icon; release after disposing it, before destroying
 // the owner window, so reused window handles never inherit the association.
@@ -133,6 +145,7 @@ func (b *Box) SetPaths(paths []string) error {
 				b.bridge = nil
 			}
 			b.listener = nil
+			b.active.Store(nil)
 			b.logger.Info("tray box: stopped")
 		}
 	case b.listener == nil:
@@ -160,6 +173,7 @@ func (b *Box) SetPaths(paths []string) error {
 			return errors.Join(err, l.stop())
 		}
 		b.listener = l
+		b.active.Store(l)
 		b.logger.Info("tray box: started")
 	default:
 		change := func() error { return b.listener.updatePaths(selected) }
@@ -192,6 +206,7 @@ func (b *Box) Close() error {
 	if b.listener != nil {
 		errs = append(errs, b.listener.close())
 		b.listener = nil
+		b.active.Store(nil)
 	}
 	if b.bridge != nil {
 		errs = append(errs, b.bridge.close())

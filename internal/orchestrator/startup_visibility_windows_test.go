@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -133,6 +134,13 @@ func TestStartupVisibilityProcess(t *testing.T) {
 		return
 	}
 	runtime.LockOSThread()
+	if strings.HasPrefix(os.Args[4], "late-") {
+		milliseconds, err := strconv.Atoi(strings.TrimPrefix(os.Args[4], "late-"))
+		if err != nil {
+			os.Exit(4)
+		}
+		time.Sleep(time.Duration(milliseconds) * time.Millisecond)
+	}
 	if strings.HasPrefix(os.Args[4], "taskbar") {
 		hook, _, _ := user32.NewProc("SetWindowsHookExW").Call(10, fixtureShellHook, 0, uintptr(win.GetCurrentThreadId())) // WH_SHELL
 		if hook == 0 {

@@ -31,10 +31,15 @@ type startupVisibility struct {
 	stopOnce  sync.Once
 	stopErr   error
 	windows   map[uintptr]*veiledWindow // owned by the message-loop thread
-	paths     map[uint32]string
+	paths     map[uint32]visibilityProcessPath
 	warned    map[uintptr]bool
 	taskbar   *startupTaskbar
 	restoring bool // do not re-shield from WinEvents dispatched by COM during release
+}
+
+type visibilityProcessPath struct {
+	created uint64
+	path    string
 }
 
 type visibilityCommand struct {
@@ -105,7 +110,7 @@ func visibilityOwner(hwnd uintptr) uintptr {
 func beginStartupVisibility(path string, logger Logger) (*startupVisibility, error) {
 	g := &startupVisibility{path: normalizePath(path), logger: logger, token: uintptr(visibilitySerial.Add(1)),
 		commands: make(chan visibilityCommand, 8), done: make(chan struct{}),
-		windows: make(map[uintptr]*veiledWindow), paths: make(map[uint32]string), warned: make(map[uintptr]bool)}
+		windows: make(map[uintptr]*veiledWindow), paths: make(map[uint32]visibilityProcessPath), warned: make(map[uintptr]bool)}
 	ready := make(chan error, 1)
 	go g.run(ready)
 	if err := <-ready; err != nil {
@@ -144,7 +149,7 @@ func (g *startupVisibility) run(ready chan<- error) {
 	defer visibilitySessions.Delete(g.token)
 	defer visibilityHooks.Delete(hook)
 	defer procUnhookWinEvent.Call(hook)
-	timer := win.SetTimer(0, 0, 100, 0)
+	timer := win.SetTimer(0, 0, 250, 0)
 	if timer == 0 {
 		ready <- errors.New("create startup window scan timer")
 		return
@@ -188,7 +193,9 @@ func (g *startupVisibility) drainCommands() bool {
 }
 
 func (g *startupVisibility) scan() {
-	clear(g.paths) // cache only one scan, not a potentially reused PID
+	if len(g.paths) > 1024 {
+		clear(g.paths)
+	}
 	procEnumWindows.Call(visibilityEnum, g.token)
 }
 
@@ -223,12 +230,17 @@ func (g *startupVisibility) track(hwnd uintptr) {
 	if pid == 0 || pid == uint32(syscall.Getpid()) {
 		return
 	}
-	path, known := g.paths[pid]
-	if !known {
-		path = processManagedPath(pid, g.path)
-		g.paths[pid] = path
+	created, alive := processCreationKey(pid)
+	if !alive {
+		delete(g.paths, pid)
+		return
 	}
-	if !executablePathsMatch(path, g.path) {
+	cached, known := g.paths[pid]
+	if !known || cached.created != created {
+		cached = visibilityProcessPath{created: created, path: processManagedPath(pid, g.path)}
+		g.paths[pid] = cached
+	}
+	if !executablePathsMatch(cached.path, g.path) {
 		return
 	}
 	// Revalidate a positive cache hit before changing another process's UI.

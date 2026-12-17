@@ -193,6 +193,7 @@ func runMainSession(args []string, settings config.Settings, services sessionSer
 	programWindows := make(map[string]orchestrator.HiddenWindow)
 	selfPath, _ := os.Executable()
 	box := traybox.NewBox(selfPath, logger)
+	orch.SetCollectedTrayIconCheck(box.HasCollectedIcon)
 	host.SetTrayBox(box)
 	state := residencyState{autorun: isAutorunLaunch(args), startupPending: isAutorunLaunch(args)}
 	state.settingsOpen = shouldShowMainWindowForSettings(args, settings)

@@ -3,8 +3,10 @@
 package orchestrator
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unsafe"
 
@@ -12,6 +14,191 @@ import (
 	"wintray/internal/executablecopy"
 	"wintray/internal/shellapp"
 )
+
+type cachedLiveProcess struct {
+	created      int64
+	path         string
+	appID        string
+	appKnown     bool
+	inaccessible bool
+}
+
+type cachedCopyDir struct {
+	hasRecord bool
+	checkedAt time.Time
+}
+
+var liveProcessCache = struct {
+	mu      sync.Mutex
+	entries map[uint32]cachedLiveProcess
+	dirs    map[string]cachedCopyDir
+}{
+	entries: make(map[uint32]cachedLiveProcess),
+	dirs:    make(map[string]cachedCopyDir),
+}
+
+var processSnapshotPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, 512*1024)
+		return &b
+	},
+}
+
+func visitSystemProcesses(visit func(pid uint32, created int64, imageName windows.NTUnicodeString) bool) bool {
+	bufPtr := processSnapshotPool.Get().(*[]byte)
+	buf := *bufPtr
+	defer func() {
+		if cap(buf) <= 4<<20 {
+			*bufPtr = buf
+			processSnapshotPool.Put(bufPtr)
+		}
+	}()
+	var retLen uint32
+	for {
+		err := windows.NtQuerySystemInformation(windows.SystemProcessInformation, unsafe.Pointer(&buf[0]), uint32(len(buf)), &retLen)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, windows.STATUS_INFO_LENGTH_MISMATCH) {
+			return false
+		}
+		nextSize := int(retLen) + 64*1024
+		if nextSize <= len(buf) {
+			nextSize = len(buf) * 2
+		}
+		buf = make([]byte, nextSize)
+	}
+	limit := int(retLen)
+	if limit == 0 || limit > len(buf) {
+		limit = len(buf)
+	}
+	const infoSize = int(unsafe.Sizeof(windows.SYSTEM_PROCESS_INFORMATION{}))
+	for offset := 0; offset+infoSize <= limit; {
+		info := (*windows.SYSTEM_PROCESS_INFORMATION)(unsafe.Pointer(&buf[offset]))
+		if !visit(uint32(info.UniqueProcessID), info.CreateTime, info.ImageName) {
+			return false
+		}
+		if info.NextEntryOffset == 0 {
+			break
+		}
+		offset += int(info.NextEntryOffset)
+	}
+	return true
+}
+
+func creationTimeToGo(created int64) time.Time {
+	ft := windows.Filetime{
+		LowDateTime:  uint32(uint64(created)),
+		HighDateTime: uint32(uint64(created) >> 32),
+	}
+	return time.Unix(0, ft.Nanoseconds())
+}
+
+// inspectLiveProcess reuses the image path while (pid, creationTime) match in
+// the kernel process table, opening a process handle only for newly observed PIDs.
+func inspectLiveProcess(pid uint32, created int64, buf []uint16, wantAppID bool) (path string, appID string, isNew bool, ok bool) {
+	if pid == 0 {
+		return "", "", false, false
+	}
+	liveProcessCache.mu.Lock()
+	cached, found := liveProcessCache.entries[pid]
+	liveProcessCache.mu.Unlock()
+	if found && cached.created == created && (cached.inaccessible || !wantAppID || cached.appKnown) {
+		return cached.path, cached.appID, false, cached.path != "" || cached.appID != ""
+	}
+
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		if errors.Is(err, windows.ERROR_ACCESS_DENIED) || errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
+			liveProcessCache.mu.Lock()
+			if len(liveProcessCache.entries) > 4096 {
+				clear(liveProcessCache.entries)
+			}
+			liveProcessCache.entries[pid] = cachedLiveProcess{created: created, inaccessible: true, appKnown: true}
+			liveProcessCache.mu.Unlock()
+		}
+		return "", "", false, false
+	}
+	defer windows.CloseHandle(h)
+
+	sameInstance := found && cached.created == created
+	if sameInstance {
+		path = cached.path
+	} else {
+		size := uint32(len(buf))
+		if windows.QueryFullProcessImageName(h, 0, &buf[0], &size) == nil {
+			path = normalizePath(windows.UTF16ToString(buf[:size]))
+		}
+	}
+	appKnown := sameInstance && cached.appKnown
+	if appKnown {
+		appID = cached.appID
+	} else if wantAppID {
+		appID = strings.ToLower(shellapp.ProcessID(h))
+		appKnown = true
+	}
+	liveProcessCache.mu.Lock()
+	if len(liveProcessCache.entries) > 4096 {
+		clear(liveProcessCache.entries)
+	}
+	liveProcessCache.entries[pid] = cachedLiveProcess{
+		created:  created,
+		path:     path,
+		appID:    appID,
+		appKnown: appKnown,
+	}
+	liveProcessCache.mu.Unlock()
+	return path, appID, !sameInstance, path != "" || appID != ""
+}
+
+func directoryMayHaveCopyRecord(dir string, forceRefresh bool, now time.Time) bool {
+	if dir == "" {
+		return false
+	}
+	key := strings.ToLower(dir)
+	if !forceRefresh {
+		liveProcessCache.mu.Lock()
+		cached, ok := liveProcessCache.dirs[key]
+		liveProcessCache.mu.Unlock()
+		if ok && !cached.hasRecord && now.Sub(cached.checkedAt) < 2*time.Second {
+			return false
+		}
+	}
+	hasRecord := executablecopy.HasRecordInDir(dir)
+	liveProcessCache.mu.Lock()
+	if len(liveProcessCache.dirs) > 1024 {
+		clear(liveProcessCache.dirs)
+	}
+	liveProcessCache.dirs[key] = cachedCopyDir{hasRecord: hasRecord, checkedAt: now}
+	liveProcessCache.mu.Unlock()
+	return hasRecord
+}
+
+func pruneLiveProcessCache(seen map[uint32]struct{}) {
+	liveProcessCache.mu.Lock()
+	for pid := range liveProcessCache.entries {
+		if _, alive := seen[pid]; !alive {
+			delete(liveProcessCache.entries, pid)
+		}
+	}
+	liveProcessCache.mu.Unlock()
+}
+
+func processCreationKey(pid uint32) (uint64, bool) {
+	if pid == 0 {
+		return 0, false
+	}
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+	if err != nil {
+		return 0, false
+	}
+	defer windows.CloseHandle(h)
+	var creation, exit, kernel, user windows.Filetime
+	if windows.GetProcessTimes(h, &creation, &exit, &kernel, &user) != nil {
+		return 0, false
+	}
+	return uint64(creation.HighDateTime)<<32 | uint64(creation.LowDateTime), true
+}
 
 func hasRunningProcessByIdentity(expectedPath, expectedName string) bool {
 	return findRunningProcessByIdentity(expectedPath, expectedName) != 0
@@ -51,9 +238,47 @@ func forEachRunningProcessByIdentity(expectedPath, expectedName string, fn func(
 	if expectedPath == "" && targetIdentity == "" {
 		return
 	}
-	visitRunningProcesses(func(pid uint32, name string) bool {
-		return !processIdentityMatches(pid, name, expectedPath, targetIdentity) || fn(pid)
+	isShell := shellapp.IsPath(expectedPath)
+	isScript := !isShell && expectedPath != "" && scriptInterpreter(expectedPath) != ""
+	if isShell || isScript || expectedPath == "" {
+		visitRunningProcesses(func(pid uint32, name string) bool {
+			return !processIdentityMatches(pid, name, expectedPath, targetIdentity) || fn(pid)
+		})
+		return
+	}
+
+	expectedBase := filepath.Base(expectedPath)
+	buf := make([]uint16, windows.MAX_LONG_PATH)
+	imageMatched := make(map[string]bool)
+	seen := make(map[uint32]struct{}, 256)
+	now := time.Now()
+	completed := visitSystemProcesses(func(pid uint32, created int64, _ windows.NTUnicodeString) bool {
+		if pid == 0 {
+			return true
+		}
+		seen[pid] = struct{}{}
+		fullPath, _, isNew, ok := inspectLiveProcess(pid, created, buf, false)
+		if !ok || fullPath == "" {
+			return true
+		}
+		key := strings.ToLower(fullPath)
+		matched, checked := imageMatched[key]
+		if !checked || isNew {
+			if strings.EqualFold(filepath.Base(fullPath), expectedBase) {
+				matched = executablePathsMatch(fullPath, expectedPath)
+			} else if directoryMayHaveCopyRecord(filepath.Dir(fullPath), isNew, now) {
+				matched = executablePathsMatch(fullPath, expectedPath)
+			}
+			imageMatched[key] = matched
+		}
+		if matched && !fn(pid) {
+			return false
+		}
+		return true
 	})
+	if completed {
+		pruneLiveProcessCache(seen)
+	}
 }
 
 // visitRunningProcesses owns one snapshot for the whole operation. Callers
@@ -112,60 +337,65 @@ func runningProcessStartsByPath(paths []string) map[string]time.Time {
 	}
 	starts := make(map[string]time.Time)
 	buf := make([]uint16, windows.MAX_LONG_PATH)
-	visitRunningProcesses(func(pid uint32, name string) bool {
-		name = strings.TrimSpace(name)
-		candidates := wanted[normalizeIdentity(strings.TrimSuffix(name, filepath.Ext(name)))]
+	wantPackaged := len(packaged) > 0
+	resolvedImages := make(map[string][]string)
+	seen := make(map[uint32]struct{}, 256)
+	now := time.Now()
+	if visitSystemProcesses(func(pid uint32, created int64, _ windows.NTUnicodeString) bool {
 		if pid == 0 {
 			return true
 		}
-		h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
-		if err != nil {
+		seen[pid] = struct{}{}
+		path, appID, isNew, ok := inspectLiveProcess(pid, created, buf, wantPackaged)
+		if !ok {
 			return true
 		}
-		defer windows.CloseHandle(h)
-		path := ""
-		if len(wanted) > 0 {
-			size := uint32(len(buf))
-			if windows.QueryFullProcessImageName(h, 0, &buf[0], &size) == nil {
-				path = normalizePath(windows.UTF16ToString(buf[:size]))
+		var matched []string
+		if len(wanted) > 0 && path != "" {
+			imageKey := strings.ToLower(path)
+			cachedMatches, resolved := resolvedImages[imageKey]
+			if !resolved || isNew {
+				cachedMatches = nil
+				base := filepath.Base(path)
+				candidates := append([]string(nil), wanted[normalizeIdentity(strings.TrimSuffix(base, filepath.Ext(base)))]...)
+				if directoryMayHaveCopyRecord(filepath.Dir(path), isNew, now) {
+					if source := wantedPaths[strings.ToLower(normalizePath(executablecopy.Source(path)))]; source != "" {
+						candidates = append(candidates, source)
+					}
+				}
+				for _, expectedPath := range candidates {
+					// Preserve EqualFold semantics for Unicode directory names;
+					// lower-case map equality alone is not equivalent.
+					if executablePathsMatch(path, expectedPath) {
+						cachedMatches = append(cachedMatches, expectedPath)
+					}
+				}
+				resolvedImages[imageKey] = cachedMatches
 			}
-		}
-		if path != "" {
-			if source := wantedPaths[strings.ToLower(normalizePath(executablecopy.Source(path)))]; source != "" {
-				candidates = append(candidates, source)
-			}
+			matched = cachedMatches
 		}
 		packagedPath := ""
-		if len(packaged) > 0 {
-			packagedPath = packaged[strings.ToLower(shellapp.ProcessID(h))]
+		if wantPackaged && appID != "" {
+			packagedPath = packaged[appID]
 		}
-		if path == "" && packagedPath == "" {
+		if len(matched) == 0 && packagedPath == "" {
 			return true
 		}
-		// Read identity and creation time from the same handle so a PID reused
-		// during the scan cannot lend its age to a different executable.
-		var creation, exit, kernel, user windows.Filetime
-		if windows.GetProcessTimes(h, &creation, &exit, &kernel, &user) != nil {
-			return true
-		}
-		started := time.Unix(0, creation.Nanoseconds())
+		started := creationTimeToGo(created)
 		if packagedPath != "" {
 			if previous, ok := starts[packagedPath]; !ok || started.Before(previous) {
 				starts[packagedPath] = started
 			}
 		}
-		for _, expectedPath := range candidates {
-			// Preserve EqualFold semantics for Unicode directory names;
-			// lower-case map equality alone is not equivalent.
-			if !executablePathsMatch(path, expectedPath) {
-				continue
-			}
+		for _, expectedPath := range matched {
 			if previous, ok := starts[expectedPath]; !ok || started.Before(previous) {
 				starts[expectedPath] = started
 			}
 		}
 		return true
-	})
+	}) {
+		pruneLiveProcessCache(seen)
+	}
 	return starts
 }
 

@@ -255,6 +255,9 @@ func (l *listener) syncRecovery() error {
 		return errors.New("tray recovery process exited")
 	default:
 	}
+	if l.recoverySynced && !l.recoveryDirty {
+		return nil
+	}
 	l.mu.Lock()
 	var icons []recoveryIcon
 	for _, t := range l.icons {
@@ -293,12 +296,16 @@ func (l *listener) syncRecovery() error {
 	if slices.EqualFunc(icons, l.recovery.last, func(a, b recoveryIcon) bool {
 		return a.PID == b.PID && a.Created == b.Created && bytes.Equal(a.Request, b.Request)
 	}) {
+		l.recoverySynced = true
+		l.recoveryDirty = false
 		return nil
 	}
 	if err := l.recovery.exchange(&recoveryFrame{Icons: icons}); err != nil {
 		return err
 	}
 	l.recovery.last = icons
+	l.recoverySynced = true
+	l.recoveryDirty = false
 	return nil
 }
 

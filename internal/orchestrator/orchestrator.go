@@ -297,6 +297,15 @@ func (s *Service) start(ctx context.Context, entry config.ManagedAppEntry, retry
 		return weChatManagedWindowMatches(opts.autoLogin, loginWindow, w) && (w.ProcessID == pid || matchesExecutableWithIdentityFallback(w, expectedPath, expectedName))
 	}, expectedPath, expectedName, &pid, baseline, retrySeconds, "close", closeDelay(entry))
 	if !ok {
+		if !opts.windowOptional {
+			if ctx.Err() != nil {
+				return cancelledResult(entry)
+			}
+			if s.hasQuietProgramState(expectedPath, expectedName) {
+				s.logger.Info(fmt.Sprintf("started silently in background/tray: %s pid=%d", entry.Name, pid))
+				return Result{AppName: entry.Name, Managed: true, Code: ResultStartedHidden, Message: "started hidden"}
+			}
+		}
 		return windowNotManagedResult(entry, opts)
 	}
 	return managedResult(entry, managed, ResultManaged, "managed")
@@ -387,6 +396,11 @@ func (s *Service) manageRunning(ctx context.Context, entry config.ManagedAppEntr
 		if !s.hasExistingManagedProcess(expectedPath, expectedName) && !s.hasExistingManagedWindow(expectedPath, expectedName) {
 			return Result{AppName: entry.Name, Code: ResultNoWindowManaged, Message: "program exited while dismissing its window"}
 		}
+		if opts.windowOptional || s.hasQuietProgramState(expectedPath, expectedName) {
+			return Result{AppName: entry.Name, Managed: true, Code: ResultAlreadyRunningSkipped, Message: "already running skipped"}
+		}
+		s.logger.Warn(fmt.Sprintf("window was not dismissed within the configured wait: %s retrySeconds=%d; check the window wait or close delay", entry.Name, retrySeconds))
+		return windowNotManagedResult(entry, opts)
 	}
 	return Result{AppName: entry.Name, Managed: true, Code: ResultAlreadyRunningSkipped, Message: "already running skipped"}
 }

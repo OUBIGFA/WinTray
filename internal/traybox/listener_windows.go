@@ -34,7 +34,14 @@ var (
 	procChangeWindowMessageFilterEx = user32.NewProc("ChangeWindowMessageFilterEx")
 	procAllowSetForegroundWindow    = user32.NewProc("AllowSetForegroundWindow")
 	procIsWindow                    = user32.NewProc("IsWindow")
+	procGetPropW                    = user32.NewProc("GetPropW")
 	procShellNotifyIconGetRect      = shell32.NewProc("Shell_NotifyIconGetRect")
+	trayWindowClassUTF16            = syscall.StringToUTF16Ptr(trayWindowClass)
+	bridgeRoutePropertyUTF16        = syscall.StringToUTF16Ptr("WinTray.ShellBridge.Route.v3")
+
+	cachedTrayMu    sync.Mutex
+	cachedShellHWND uintptr
+	cachedTrayHWND  win.HWND
 )
 
 func isWindow(hwnd win.HWND) bool {
@@ -138,7 +145,11 @@ type listener struct {
 	stopResult     chan error
 	recovery       *recoveryClient
 	recoveryFailed bool // listener-thread only
+	recoverySynced bool // listener-thread only
+	recoveryDirty  bool // listener-thread only
 	bridgeFailed   bool // retry restoration, never resume hiding after a lost route
+	healTicks      uint64
+	healCursor     int
 
 	packetToken    uint64 // listener-thread only; saved across synchronous reentry
 	resumePending  uint64
@@ -209,6 +220,7 @@ func startListener(cfg listenerConfig, selfPath string, paths []string, logger L
 		icons:          map[iconID]*trackedIcon{},
 		done:           make(chan struct{}),
 		stopResult:     make(chan error, 1),
+		recoveryDirty:  true,
 		bridgeRefresh:  make(chan struct{}, 1),
 		changes:        make(chan selectionChange, 1),
 	}
@@ -309,6 +321,28 @@ func (l *listener) replacePaths(paths []string) win.HWND {
 	hwnd := l.hwnd
 	l.mu.Unlock()
 	return hwnd
+}
+
+func (l *listener) hasCollectedIcon(canonicalPath string) bool {
+	if canonicalPath == "" {
+		return false
+	}
+	var owners []uint32
+	l.mu.Lock()
+	if !l.closing {
+		for _, t := range l.icons {
+			if !t.collectionFailed && strings.EqualFold(t.ExePath, canonicalPath) {
+				owners = append(owners, t.owner)
+			}
+		}
+	}
+	l.mu.Unlock()
+	for _, owner := range owners {
+		if isWindow(win.HWND(uintptr(owner))) {
+			return true
+		}
+	}
+	return false
 }
 
 func (l *listener) updatePaths(paths []string) error {
@@ -663,12 +697,14 @@ func (l *listener) rollbackRejectedCollection(wParam uintptr, path string, d tra
 		return result
 	}
 	t.collectionFailed = true
+	l.recoveryDirty = true
 	l.mu.Unlock()
 	l.logger.Warn(fmt.Sprintf("tray box: collection rejected for %s (message=%d flags=0x%X bytes=%d cbSize=%d); restoring original native registration", path, d.Message, d.Flags, len(raw), le(raw, 8)))
 	if d.Message != nimAdd {
 		l.mu.Lock()
 		if l.icons[id] == t && t.revision == revision {
 			delete(l.icons, id)
+			l.recoveryDirty = true
 		}
 		l.mu.Unlock()
 		return result
@@ -678,8 +714,10 @@ func (l *listener) rollbackRejectedCollection(wParam uintptr, path string, d tra
 	if l.icons[id] == t && t.revision == revision {
 		if delivered && originalResult != 0 {
 			t.nativeRestored = true
+			l.recoveryDirty = true
 		} else if delivered {
 			delete(l.icons, id) // all three requests explicitly rejected
+			l.recoveryDirty = true
 		}
 	}
 	l.mu.Unlock()
@@ -789,7 +827,10 @@ func (l *listener) record(path string, d trayData, raw []byte, img *image.NRGBA)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if d.Message == nimDelete {
-		delete(l.icons, id)
+		if _, existed := l.icons[id]; existed {
+			delete(l.icons, id)
+			l.recoveryDirty = true
+		}
 		return false, 0
 	}
 	if d.Message != nimAdd && d.Message != nimModify {
@@ -802,6 +843,7 @@ func (l *listener) record(path string, d trayData, raw []byte, img *image.NRGBA)
 		t.key = id
 		l.icons[id] = t
 	}
+	prevOwner, prevUID, prevHidden := t.owner, t.uid, t.hidden
 	t.ExePath = path
 	t.revision = l.seq
 	if d.HWnd != 0 {
@@ -819,6 +861,9 @@ func (l *listener) record(path string, d trayData, raw []byte, img *image.NRGBA)
 	}
 	if d.Flags&nifState != 0 && d.StateMask&nisHidden != 0 {
 		t.hidden = d.State&nisHidden != 0
+	}
+	if !known || t.owner != prevOwner || t.uid != prevUID || t.hidden != prevHidden {
+		l.recoveryDirty = true
 	}
 	return !known, t.revision
 }
@@ -843,6 +888,7 @@ func (l *listener) onTimer(id uintptr) {
 // heal hides selected icons whose native state became visible,
 // and drops icons whose window is gone.
 func (l *listener) heal() {
+	l.healTicks++
 	if l.recovery != nil && !l.recoveryFailed {
 		select {
 		case <-l.recovery.done:
@@ -859,8 +905,10 @@ func (l *listener) heal() {
 	if err := l.restoreIcons(false); err != nil {
 		l.logger.Warn(fmt.Sprintf("tray box: %v", err))
 	}
+	probeNow := l.packetToken == 0 && l.resumePending == 0 && l.healTicks%5 == 0
 	type check struct {
 		id       iconID
+		seq      uint64
 		template []byte
 	}
 	var checks []check
@@ -868,10 +916,11 @@ func (l *listener) heal() {
 	for id, t := range l.icons {
 		if !isWindow(win.HWND(uintptr(t.owner))) {
 			delete(l.icons, id)
+			l.recoveryDirty = true
 			continue
 		}
-		if !t.hidden && !t.collectionFailed && !l.closing && l.paths[strings.ToLower(t.ExePath)] {
-			checks = append(checks, check{id, stateRequest(t.template, true)})
+		if probeNow && !t.hidden && !t.collectionFailed && !l.closing && l.paths[strings.ToLower(t.ExePath)] {
+			checks = append(checks, check{id: id, seq: t.seq, template: append([]byte(nil), t.template...)})
 		}
 	}
 	l.mu.Unlock()
@@ -879,11 +928,15 @@ func (l *listener) heal() {
 		l.failRecovery(err)
 		return
 	}
-	for _, c := range checks {
-		if l.shownByExplorer(c.template) {
-			l.logger.Info(fmt.Sprintf("tray box: icon hwnd=0x%X uid=%d appeared on the taskbar; hiding it again", c.id.hwnd, c.id.uid))
-			l.hideCurrent(c.id, 0)
-		}
+	if len(checks) == 0 {
+		return
+	}
+	slices.SortFunc(checks, func(a, b check) int { return cmp.Compare(a.seq, b.seq) })
+	c := checks[l.healCursor%len(checks)]
+	l.healCursor = (l.healCursor + 1) % len(checks)
+	if l.shownByExplorer(c.template) {
+		l.logger.Info(fmt.Sprintf("tray box: icon hwnd=0x%X uid=%d appeared on the taskbar; hiding it again", c.id.hwnd, c.id.uid))
+		l.hideCurrent(c.id, 0)
 	}
 }
 
@@ -945,11 +998,16 @@ func (l *listener) sync() error {
 // companion's acknowledged snapshot intact before releasing the listener.
 func (l *listener) restoreIcons(all bool) error {
 	l.mu.Lock()
-	ids := make([]iconID, 0, len(l.icons))
-	for id := range l.icons {
-		ids = append(ids, id)
+	var ids []iconID
+	for id, t := range l.icons {
+		if all || !l.paths[strings.ToLower(t.ExePath)] {
+			ids = append(ids, id)
+		}
 	}
 	l.mu.Unlock()
+	if len(ids) == 0 {
+		return nil
+	}
 	var errs []error
 	for _, id := range ids {
 		l.mu.Lock()
@@ -961,6 +1019,7 @@ func (l *listener) restoreIcons(all bool) error {
 		if t.hidden || t.nativeRestored || !isWindow(win.HWND(uintptr(t.owner))) {
 			if !all {
 				delete(l.icons, id)
+				l.recoveryDirty = true
 			}
 			l.mu.Unlock()
 			continue
@@ -976,9 +1035,11 @@ func (l *listener) restoreIcons(all bool) error {
 		// Retain failed restores for retry, but stop touching successful ones.
 		if (l.recoveryFailed || l.bridgeFailed) && l.icons[id] == t && t.revision == revision {
 			t.nativeRestored = true
+			l.recoveryDirty = true
 		}
 		if !all && l.icons[id] == t && t.revision == revision && !l.paths[strings.ToLower(t.ExePath)] {
 			delete(l.icons, id)
+			l.recoveryDirty = true
 		}
 		l.mu.Unlock()
 	}
@@ -1014,6 +1075,7 @@ func (l *listener) shutdown(terminal bool) error {
 	l.mu.Lock()
 	clear(l.icons)
 	clear(l.paths)
+	l.recoveryDirty = true
 	l.mu.Unlock()
 	if restoreErr == nil && l.recovery != nil && !l.recoveryFailed {
 		if err := l.recovery.stop(); err != nil {
@@ -1047,7 +1109,7 @@ func (l *listener) forwardResult(msg uint32, wParam, lParam uintptr) (uintptr, b
 	// invokes Explorer directly rather than recursively entering this broker.
 	var envelope []byte
 	var wrapped copyDataStruct
-	property, _, _ := user32.NewProc("GetPropW").Call(uintptr(tray), uintptr(unsafe.Pointer(syscall.StringToUTF16Ptr("WinTray.ShellBridge.Route.v3"))))
+	property, _, _ := procGetPropW.Call(uintptr(tray), uintptr(unsafe.Pointer(bridgeRoutePropertyUTF16)))
 	if l.cfg.native && msg == win.WM_COPYDATA && lParam != 0 && property != uintptr(l.hwnd) {
 		original := (*copyDataStruct)(foreignPointer(lParam))
 		if original.DwData == copyDataNotifyIcon && original.LpData != 0 {
@@ -1116,12 +1178,17 @@ func explorerTray(self win.HWND) win.HWND {
 	if shell == 0 {
 		return 0
 	}
+	cachedTrayMu.Lock()
+	cachedShell, cachedTray := cachedShellHWND, cachedTrayHWND
+	cachedTrayMu.Unlock()
+	if cachedShell == shell && cachedTray != 0 && cachedTray != self && isWindow(cachedTray) {
+		return cachedTray
+	}
 	var shellPID uint32
 	win.GetWindowThreadProcessId(win.HWND(shell), &shellPID)
-	class, _ := syscall.UTF16PtrFromString(trayWindowClass)
 	var after uintptr
 	for {
-		h, _, _ := procFindWindowExW.Call(0, after, uintptr(unsafe.Pointer(class)), 0)
+		h, _, _ := procFindWindowExW.Call(0, after, uintptr(unsafe.Pointer(trayWindowClassUTF16)), 0)
 		if h == 0 {
 			return 0
 		}
@@ -1132,6 +1199,9 @@ func explorerTray(self win.HWND) win.HWND {
 		var pid uint32
 		win.GetWindowThreadProcessId(win.HWND(h), &pid)
 		if pid == shellPID {
+			cachedTrayMu.Lock()
+			cachedShellHWND, cachedTrayHWND = shell, win.HWND(h)
+			cachedTrayMu.Unlock()
 			return win.HWND(h)
 		}
 	}
