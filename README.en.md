@@ -1,209 +1,173 @@
 <div align="center">
-
-# WinTray
-
-<img src="internal/branding/assets/logo.png" alt="WinTray logo" width="120" />
-
-**A Windows tool for startup window management and background launches**
-
-English | [简体中文](README.md)
-
+  <img src="internal/branding/assets/logo.png" alt="WinTray logo" width="88">
+  <h1>WinTray</h1>
+  <p>Start apps in order at Windows sign-in and send their windows to the system tray.</p>
+  <p>
+    <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 and 11">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-238636" alt="MIT License"></a>
+  </p>
+  <p><a href="https://github.com/OUBIGFA/WinTray/releases/latest"><strong>Download</strong></a> · <a href="README.md">简体中文</a> · English</p>
 </div>
 
-WinTray starts programs, closes their windows, or runs background scripts when you sign in to Windows. In this guide, startup means startup after Windows sign-in.
+## Screenshots
 
-These screenshots show v3.6.0. Version v3.7.1 removed **Start this program at sign-in** and the separate **Change** column, and added **Installed apps**. Version v3.8.0 updated the program management interface, icons, and colors. Check the [release notes](https://github.com/OUBIGFA/WinTray/releases/latest) for features in the download.
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="image/01.en.png"><img src="image/01.en.png" alt="QQ with Close to tray and Close after login selected" width="100%"></a><br>
+      <strong>Programs</strong>
+    </td>
+    <td align="center" width="50%">
+      <a href="image/02.en.png"><img src="image/02.en.png" alt="Start at sign-in enabled with a three-second launch interval" width="100%"></a><br>
+      <strong>Settings</strong>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="image/03.en.png"><img src="image/03.en.png" alt="Calculator and Remote Desktop Connection selected together" width="100%"></a><br>
+      <strong>Installed apps</strong>
+    </td>
+    <td align="center" width="50%">
+      <a href="image/04.en.png"><img src="image/04.en.png" alt="A backup script set to run in the background five minutes after sign-in, at most once a day" width="100%"></a><br>
+      <strong>Custom timing</strong>
+    </td>
+  </tr>
+</table>
 
-![WinTray v3.6.0 program management](image/01.png)
+## About WinTray
 
-![WinTray v3.6.0 settings page](image/02.png)
+WinTray manages startup on Windows 10 and 11. It puts desktop programs, Store apps and scripts in one list. Choose when each starts, how its window appears and how long it runs.
 
-## Download and use
+## What you can do
 
-Download one of these files from [Releases](../../releases).
+- **Stagger launches** so your work apps open first and a backup script runs a few minutes later.
+- **Keep the login window open** until you sign in to QQ or WeChat. WinTray then sends the main window to the tray.
+- **Check a background task** by opening its console to read output or enter commands.
+- **Group tray icons** in the WinTray menu on Windows 11. You can still open each app's own menu.
 
-| Version | File | How to open |
-| --- | --- | --- |
-| Installed | `WinTray-Setup.exe` | Run the installer, then open WinTray from the Start menu |
-| Portable | `WinTray-Portable.zip` | Extract the complete archive, then run `WinTray.exe` |
+## Download and get started
 
-1. In **Programs**, select **Add Program** to add files, or **Installed apps** to select apps installed on the computer.
-2. Select a program.
-3. In **Startup & schedule**, select a mode under **How it starts**.
-4. For automatic launches through WinTray, turn on **Start at sign-in** in **Settings**.
-5. Use **Launch Now** to check the launch behavior.
-6. Check automatic startup at the next Windows sign-in.
-
-Changes save automatically. For names, arguments, working directories, and numbers, press `Enter` or leave the field to save.
-
-## Program management
-
-| Action | Method |
+| Download | How to open WinTray |
 | --- | --- |
-| Edit the name, arguments, or working directory | Select the program, then open **Program details** |
-| Change the program file | Select the program, then drag one file onto the **Open file location** icon |
-| Change the start order | Drag the icon on the left of the program row, or select an **Order** number. Press `Esc` to cancel a drag |
-| Stop a program | Select the running program, then select **Stop Program** |
-| Show or hide a window | Select the running program, then select **Show Window** or **Hide Window** |
-| Open the program folder | Select the **Open file location** folder icon before the file path in the details pane |
-| Remove a program | Select the program, select **Delete**, then select **Confirm**. The program file is kept |
+| [Installer · WinTray-Setup.exe](https://github.com/OUBIGFA/WinTray/releases/latest/download/WinTray-Setup.exe) | Run the installer. Open WinTray from the Start menu. |
+| [Portable · WinTray-Portable.zip](https://github.com/OUBIGFA/WinTray/releases/latest/download/WinTray-Portable.zip) | Extract all files. Run `WinTray.exe`. |
 
-Drag the divider between the list and details to change their widths. In a narrow window, the list appears above the details.
+Both editions share settings and logs in `%LOCALAPPDATA%\WinTray` for the same Windows account.
 
-## Add programs and apps
+### Add your first app
 
-| Type | Requirement |
+Use the language icon in the upper right to switch between Chinese and English.
+
+1. Under **Programs**, select **Installed apps**.
+2. Search for **Notepad** and select its checkbox. Select **Add selected apps**. If an app is missing, use **Add Program** to select its `.exe` file.
+3. Select **Notepad** in the list. Select **Launch Now** and check that the Notepad window opens.
+
+To open Notepad each time you sign in, select **Launch at boot** under **Startup & schedule**. In **Settings**, make sure **Start at sign-in** is on. Check that Notepad opens the next time you sign in to Windows.
+
+> WinTray enables **Start at sign-in** by default. Turning it off pauses WinTray schedules and restores the original startup entries.
+
+## Optional features
+
+### Choose a launch mode
+
+Select an app under **Programs** and open **Startup & schedule**. Use **Launch Now** to try the selected mode.
+
+| How it starts | What happens |
 | --- | --- |
-| `.exe` | Select the file that displays the main window, not an updater |
-| `.bat` / `.cmd` | Windows `cmd.exe` |
+| **Start normally** (default) | The app controls its own startup. If you enable **Custom timing**, WinTray also schedules a launch. |
+| **Close to tray** | WinTray closes the window after launch. Desktop apps can exit if they do not support closing to the tray. |
+| **Run in background** | WinTray hides the console or Store app window. Other windows that the program opens can still appear. |
+| **Launch at boot** | A scheduled task starts the desktop program or Store app at Windows sign-in. Existing tasks keep their permissions and delays. |
+
+### Send QQ or WeChat to the tray after login
+
+- For **QQ**, select `QQ.exe` and choose **Close to tray**. Enable **Close after login**. Sign in through QQ.
+- For **WeChat**, select `Weixin.exe` or `WeChat.exe` and choose **Close to tray**. Enable **WeChat auto login**. WinTray clicks the login button. Scan the QR code or confirm on your phone when prompted.
+
+Both login options are off by default. With either option on, WinTray waits until it recognizes the main window before closing it. For other programs, set **Wait before closing (sec)** to 0–600 seconds. The timer starts at launch and defaults to 0 seconds.
+
+### Run a backup script five minutes after sign-in
+
+1. Select **Add Program** and choose your backup script.
+2. Select the script. Under **Startup & schedule**, select **Run in background**.
+3. Turn on **Custom timing**. Set **Launch delay (min)** to `5`.
+4. Set **Automatic exit (min)** to `0` so the script can finish on its own.
+5. For one automatic launch per day, enable **Limit automatic launches**. Set both **Lookback period (days)** and **Maximum launches** to `1`.
+
+After changing a number, press `Enter` or leave the field to save it.
+
+> **Save your work before automatic exit.** When you first enable **Custom timing**, **Automatic exit** defaults to 30 minutes from launch. At the limit, WinTray ends the program and its child processes. This also applies to programs you start manually.
+
+<details>
+<summary>Time ranges and launch limits</summary>
+
+- **Launch delay** starts at Windows sign-in. The range is 0–1440 minutes. The default is 0 minutes.
+- **Automatic exit** accepts 0–1440 minutes. Set it to 0 to remove the time limit.
+- **Limit automatic launches** is off by default. You can allow 1–1000 launches over the last 1–365 calendar days. This period includes today and uses local time. Restarting keeps the count.
+- Manual launches and **Launch Now** do not count. When you enable the limit, WinTray takes over the desktop program's startup entries. The limit excludes scripts started by other tools and Store apps that start themselves.
+
+</details>
+
+### Group existing tray icons
+
+On Windows 11, you can group icons for desktop programs and Store apps.
+
+1. Under **Programs**, turn on **Tray** next to the app.
+2. Right-click the WinTray icon in the system tray and find the app.
+3. Click the app icon to open its window. Right-click the row to open the app's own tray menu.
+
+Turn off **Tray** or exit WinTray to restore the original icon.
+
+### Manage programs and windows
+
+<details>
+<summary>Add files, set arguments or change the launch order</summary>
+
+- Drag files into **Programs** or select **Add Program**. If WinTray runs as administrator, use **Add Program**.
+- Select a program. In **Program details**, edit its name, arguments or working directory. Leave the working directory blank to use the program folder. Windows sets the working directory for Store apps.
+- To replace the program file, drag the new file onto the folder icon before the path. Click the icon to open the folder.
+- Drag the icon on the left of a row or change its **Order** number. In **Settings → Timing**, adjust **Launch interval (seconds)**. The default is 3 seconds. The range is 0–120 seconds. This interval only affects programs that WinTray starts in sequence.
+- To remove an entry, select the program and confirm **Delete**. WinTray keeps the program file.
+
+</details>
+
+<details>
+<summary>Read console output or find a hidden window</summary>
+
+- Select a running program and choose **Show Window** or **Hide Window**. Closing the console can end the program. Console output is lost when the program exits.
+- For console programs in **Close to tray** mode, click the tray icon WinTray creates to show or hide the window.
+- If a window opens slowly, increase **Window wait limit (seconds)** under **Settings → Timing**. The default is 10 seconds. The range is 0–120 seconds.
+- After you select **Run silently**, open WinTray again to see the main window. To view logs, go to **Settings → Troubleshooting** and select **Open** next to **Logs**.
+
+</details>
+
+## Notes
+
+### Run scripts
+
+Scripts can use **Start normally** or **Run in background**. Check that the script runs on its own before adding it.
+
+| Script | Requirement |
+| --- | --- |
+| `.bat`, `.cmd` | Windows Command Prompt |
 | `.ps1` | Windows PowerShell |
-| `.py` / `.pyw` | `python.exe` / `pythonw.exe` available through `PATH` |
+| `.py`, `.pyw` | Windows can find `python.exe` or `pythonw.exe`, respectively |
 | `.ahk` | Install AutoHotkey and check that double-clicking the script runs it |
-| Store apps (MSIX/UWP) | Use **Installed apps** to select an app installed for the current Windows user |
 
-In **Installed apps**, search by name or path and filter by **Desktop apps** or **Store apps**. Check the apps, then select **Add selected apps**. The list contains launchable entries from the Windows app list. For other programs, select a file with **Add Program**, or drag it into the list.
+### Existing startup entries
 
-Store apps must support the arguments you enter. Windows sets their working directory.
+**Launch at boot** uses the desktop program's original startup arguments and permissions when available. Windows asks for confirmation when you first create a task that requires administrator privileges. If startup recovery fails, keep the data folder. Follow the error message and try again.
 
-Scripts support **Start normally** and **Run in background**. Install the script dependencies first. If WinTray runs as administrator, use **Add Program** to select files.
+### Update or uninstall
 
-## Launch modes
+- **Before updating**, select **Exit WinTray**. Run the new installer or extract the entire portable archive over the existing files.
+- **To uninstall**, exit WinTray and run **Uninstall** from the WinTray folder in the Start menu.
+- **To remove the portable edition**, turn off **Start at sign-in**. Exit WinTray and move its program folder to the Recycle Bin.
 
-Select a mode in **Startup & schedule**.
+Uninstalling keeps your data. To erase it, go to **Settings → Troubleshooting** before uninstalling. Select **Reset…** next to **Reset data**. Confirming permanently deletes settings and logs.
 
-| Mode | Behavior |
-| --- | --- |
-| Start normally (default) | Keeps the program's own sign-in startup settings |
-| Close to tray | Closes the window after launch. Graphical programs must support closing to the tray, or they can exit |
-| Run in background | Hides the console window; hides Store app windows after launch. Graphical windows created by other programs can still appear |
-| Launch at boot | Uses a scheduled task at sign-in. Supports EXE files and Store apps. Desktop programs keep the original startup arguments, privileges, and delay when available |
+## Source and license
 
-For desktop programs, WinTray uses the arguments and working directory in **Program details** when it starts the program directly or creates a new sign-in task. Enter a working directory or choose a folder. Leave it blank to use the program folder. Relative paths start from that folder. An original startup entry supplies its own arguments and working directory.
+OUBIGFA develops [WinTray](https://github.com/OUBIGFA/WinTray) under the [MIT License](LICENSE).
 
-**Launch Now** uses the selected launch mode.
-
-When upgrading from v3.7.0 or earlier to v3.7.1, programs with **Start this program at sign-in** off and **Custom timing** off switch to **Start normally**.
-
-### Close to tray
-
-**Wait before closing (sec)** accepts 0–600 seconds. The default is 0. The wait starts when the target process is created. A value of 0 closes the window immediately.
-
-- For QQ, enable **Close after login**. It is off by default and only applies to **Close to tray**. WinTray keeps the login window open, then retries closing the recognized main window to tray. No wait time is required, and WinTray does not click Log in.
-- Other programs continue to use the wait time. For programs that require login, set the wait longer than the login process or select **Start normally**.
-- If the program disables **Close** and does not respond to `Esc`, the window stays open. A window can briefly appear or take focus during startup.
-- For console programs such as `syncthing.exe` and `frpc.exe`, WinTray provides a tray icon. Left-click it to show or hide the window. Use its right-click menu to quit the program.
-- For Store apps, WinTray hides the window and provides a tray icon. Use **Show Window** to restore the app.
-
-### Background windows
-
-Use **Show Window** to read console output and enter commands. Closing the console window can end the program. Output is not retained after the program exits.
-
-For `.pyw`, only a graphical window created by the script can be shown. Exit and relaunch programs started in the background by an older WinTray. Previously discarded output cannot be recovered.
-
-### Launch at boot
-
-For desktop programs, WinTray reuses an available scheduled task at sign-in. The task keeps its original privileges and delay.
-
-For a supported current-user registry entry or Startup-folder shortcut, WinTray temporarily disables the original entry to prevent duplicate launches. If no original entry exists, WinTray creates a task from the current settings. Windows requests confirmation when administrator privileges are required.
-
-New tasks start when WinTray and the desktop are ready. If a launch delay is set, new tasks use that delay.
-
-Store apps use the arguments in **Program details**. Their own startup settings stay unchanged.
-
-WinTray restores original startup when you disable this mode without a launch limit, remove the program, or disable WinTray startup.
-
-### WeChat auto login
-
-Select `Weixin.exe` or `WeChat.exe` to use **WeChat auto login**. It is off by default and unavailable in **Run in background** mode.
-
-WinTray clicks the login button. Scan the QR code or confirm on your phone when required. With **Close to tray**, WinTray keeps waiting for the main window and retries closing it to tray. No wait time is required. Other startup modes wait up to 30 seconds for login.
-
-If the QQ or WeChat main window cannot be recognized, it stays open. Waiting stops after successful closing, program exit, or WinTray exit. Windows you reopen afterward stay open. The program must support closing to its tray.
-
-## Timing
-
-In **Startup & schedule**, turn on **Custom timing**.
-
-| Setting | Range | Default |
-| --- | --- | --- |
-| Launch delay (min) | 0–1440 minutes from Windows sign-in | 0; start immediately |
-| Automatic exit (min) | 0–1440 minutes from process creation | 30; set to 0 to disable automatic exit |
-| Limit automatic launches | 1–1000 launches in the last 1–365 calendar days | Off; 1 launch in 1 day when enabled |
-
-Automatic startup requires WinTray's **Start at sign-in** setting. **Custom timing** starts the program even in **Start normally** mode. Turn off **Custom timing** to disable all three settings in the table.
-
-Automatic exit ends the program and its child processes. It also applies to manually started programs. Save your work before the time limit.
-
-The launch limit applies only to automatic startup. **Launch Now** and manual launches are not limited. Days use the computer's time zone and include today. One day starts at today's midnight. Restarting does not clear the history.
-
-When the limit is enabled, WinTray takes over the `.exe` program's original startup and checks the count before launch. When the limit is disabled, WinTray restores startup for the current launch mode. Scripts can use the limit, but WinTray cannot take over a script's external startup. A Store app's own sign-in startup is not limited by WinTray.
-
-## Tray collection
-
-Turn on **Tray** in the program list to move the program's existing tray icons into the WinTray menu. This requires Windows 11 and supports EXE files and Store apps.
-
-- In the WinTray tray menu, click a program icon to open its window. Right-click its row to open the program's own tray menu.
-- Turn off **Tray**, or exit WinTray normally, to restore the original icons.
-- If WinTray is force-closed, it restores the original icons of programs that are still running.
-
-## Settings
-
-| Group | Purpose |
-| --- | --- |
-| Sign-in | Set WinTray startup, hide its main window at sign-in, or exit after sign-in tasks finish |
-| Timing | **Launch interval (seconds)**: default 3, range 0–120. **Window wait limit (seconds)**: default 10, range 0–120 |
-| Troubleshooting | Open logs, remove WinTray startup entries, or reset all data |
-
-The launch interval applies only to programs that WinTray starts automatically. A value of 0 means no wait. It does not apply to **Launch at boot**, original startup entries, or **Launch Now**.
-
-WinTray keeps running while tray collection, background windows, or console tray icons are in use. It also stays running while a program waits for automatic exit.
-
-Select **Run silently** to hide the main window. WinTray keeps its own tray icon when tray collection or background windows are in use. Otherwise, it hides that icon. Run `WinTray.exe` again to open the main window.
-
-**Exit WinTray** attempts to restore hidden windows and waits up to 2 seconds. You may need to restart a program whose window cannot be restored.
-
-## User data
-
-For the same Windows user, the installed and portable versions share `%LOCALAPPDATA%\WinTray`. Both read the existing settings without migration.
-
-| Data | File |
-| --- | --- |
-| Configuration | `%LOCALAPPDATA%\WinTray\settings.json` |
-| Startup recovery backup | `%LOCALAPPDATA%\WinTray\startup-migrations.json` |
-| Log | `%LOCALAPPDATA%\WinTray\wintray.log` |
-
-The installer puts program files in `%LOCALAPPDATA%\Programs\WinTray` by default. Uninstalling keeps user data.
-
-## Update and uninstall
-
-Before updating, select **Exit WinTray**. For the installed version, run the new installer. For the portable version, extract the complete new archive into the existing program folder and replace the files.
-
-| Action | Steps |
-| --- | --- |
-| Stop WinTray startup | In **Settings**, turn off **Start at sign-in**. Original program startup is kept or restored |
-| Uninstall the installed version | Exit WinTray, then run **Uninstall** from the WinTray folder in the Start menu. Uninstalling restores original startup |
-| Delete the portable version | Disable WinTray startup, exit WinTray, then move the program folder to the Recycle Bin |
-| Clear user data | In **Settings → Troubleshooting**, select **Reset…**. Confirm, then wait for WinTray to exit. This clears settings and logs |
-
-If original startup cannot be restored, follow the error message and retry. Keep the startup recovery backup until restoration succeeds.
-
-## Troubleshooting
-
-- **Main window is missing**: Left-click the WinTray tray icon, or run `WinTray.exe` again.
-- **Program is not closed to the tray**: Enable WinTray startup and select **Close to tray** for the program. If the window appears slowly, increase **Window wait limit (seconds)**.
-- **QQ cannot sign in or exits**: Turn on **Close after login**, then complete login in QQ. If WinTray cannot recognize the main window, use **Start normally**.
-- **Problem continues**: In **Settings → Troubleshooting → Logs**, select **Open**.
-
-When WinTray detects original startup, it waits for Windows to start the program. It does not launch another instance after a timeout or when the program is already running. Detection covers registry `Run` entries, Startup-folder shortcuts, and supported scheduled tasks at sign-in.
-
-## System requirements
-
-| Use | Requirement |
-| --- | --- |
-| Run WinTray | Windows 10 / 11; no additional runtime. Tray collection requires Windows 11 |
-| Run scripts | The required interpreter and script dependencies |
-| Build and package | See the [build instructions](build/README.md#build-and-check) |
-
-## License
-
-[MIT License](LICENSE)
+WinTray uses the Solar Linear icons by 480 Design, with colors adapted to the theme. [Icon credits and license (CC BY 4.0)](internal/ui/icons/LICENSE.solar)
